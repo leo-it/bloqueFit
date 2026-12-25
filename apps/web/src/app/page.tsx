@@ -1,0 +1,155 @@
+"use client";
+
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  clearRememberedCredentials,
+  isDevBypass,
+  loadRememberedCredentials,
+  loginDev,
+  loginEmail,
+  loginGoogle,
+  registerDev,
+  registerEmail,
+  saveRememberedCredentials,
+} from "@/lib/auth";
+import { useSession } from "@/components/session-provider";
+import { useRouter } from "next/navigation";
+import { FormEvent, useEffect, useState } from "react";
+
+export default function LoginPage() {
+  const { me, loading, refresh } = useSession();
+  const router = useRouter();
+  const [email, setEmail] = useState("coach@bloquefit.local");
+  const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const dev = isDevBypass();
+
+  useEffect(() => {
+    const saved = loadRememberedCredentials();
+    if (saved) {
+      setEmail(saved.email);
+      setPassword(saved.password);
+      setRemember(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!loading && me) {
+      router.replace(me.role === "COACH" ? "/coach" : "/student");
+    }
+  }, [loading, me, router]);
+
+  function persistRememberChoice() {
+    if (remember) {
+      saveRememberedCredentials(email, password);
+      return;
+    }
+    clearRememberedCredentials();
+  }
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    try {
+      if (dev) {
+        await loginDev(email, password);
+      } else {
+        await loginEmail(email, password);
+      }
+      persistRememberChoice();
+      await refresh();
+    } catch {
+      setError("No pudimos iniciar sesión. Revisá email, contraseña o si la cuenta está dada de baja.");
+    }
+  }
+
+  return (
+    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center p-6">
+      <Card className="space-y-5">
+        <div>
+          <h1 className="text-3xl font-bold">BloqueFit</h1>
+          <p className="mt-2 text-muted">Entrená con claridad. Seguí tu progreso sin planillas.</p>
+        </div>
+        <form className="space-y-4" onSubmit={(event) => void onSubmit(event)}>
+          <Input
+            label="Email"
+            name="email"
+            type="email"
+            autoComplete="username"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            required
+          />
+          <Input
+            label="Contraseña"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            required
+            minLength={8}
+          />
+          <label className="flex min-h-touch items-center gap-3 text-sm font-medium">
+            <input
+              type="checkbox"
+              name="remember"
+              checked={remember}
+              onChange={(event) => setRemember(event.target.checked)}
+              className="h-5 w-5 accent-accent"
+            />
+            Recordar contraseña
+          </label>
+          {dev ? (
+            <p className="text-sm text-muted">
+              Cuentas de prueba: coach@bloquefit.local, lucia@bloquefit.local o
+              martin@bloquefit.local. Contraseña: bloquefit
+            </p>
+          ) : null}
+          {error ? (
+            <p role="alert" className="text-danger">
+              {error}
+            </p>
+          ) : null}
+          <Button type="submit" className="w-full">
+            Ingresar
+          </Button>
+        </form>
+        <div className="space-y-3">
+          <Button
+            type="button"
+            variant="secondary"
+            className="w-full"
+            onClick={() =>
+              void (dev ? registerDev(email, password) : registerEmail(email, password))
+                .then(() => {
+                  persistRememberChoice();
+                  return refresh();
+                })
+                .catch(() => setError("No pudimos crear la cuenta. La contraseña necesita 8 caracteres."))
+            }
+          >
+            Crear cuenta
+          </Button>
+          {dev ? null : (
+            <Button
+              type="button"
+              variant="secondary"
+              className="w-full"
+              onClick={() =>
+                void loginGoogle()
+                  .then(() => refresh())
+                  .catch(() => setError("No pudimos entrar con Google."))
+              }
+            >
+              Continuar con Google
+            </Button>
+          )}
+        </div>
+      </Card>
+    </main>
+  );
+}

@@ -1,0 +1,178 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  COACH
+  STUDENT
+}
+
+enum PaymentStatus {
+  PAID
+  PENDING
+  OVERDUE
+}
+
+enum NotificationType {
+  ROUTINE_UPDATED
+  VIDEO_ADDED
+  FEEDBACK_SENT
+  PAYMENT_ALERT
+  COACH_MESSAGE
+}
+
+model User {
+  id          String    @id @default(uuid())
+  externalId  String?   @unique
+  email       String    @unique
+  displayName String
+  role        Role
+  coachId     String?
+  coach       User?     @relation("CoachStudents", fields: [coachId], references: [id], onDelete: SetNull)
+  students    User[]    @relation("CoachStudents")
+  trialEndsAt   DateTime?
+  age           Int?
+  heightCm      Int?
+  weightKg      Decimal?  @db.Decimal(6, 2)
+  passwordHash  String?
+  deactivatedAt DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  invitesSent     StudentInvite[] @relation("CoachInvites")
+  studentRoutines Routine[]       @relation("StudentRoutines")
+  coachRoutines   Routine[]       @relation("CoachRoutines")
+  logs            ExerciseLog[]
+  payments        Payment[]
+  notifications   Notification[]
+
+  @@index([coachId])
+  @@index([role])
+  @@map("users")
+}
+
+model StudentInvite {
+  id         String    @id @default(uuid())
+  email      String
+  coachId    String
+  coach      User      @relation("CoachInvites", fields: [coachId], references: [id], onDelete: Cascade)
+  createdAt  DateTime  @default(now())
+  consumedAt DateTime?
+
+  @@unique([email, coachId])
+  @@index([email])
+  @@map("student_invites")
+}
+
+model Routine {
+  id         String       @id @default(uuid())
+  name       String
+  studentId  String?
+  student    User?        @relation("StudentRoutines", fields: [studentId], references: [id], onDelete: Cascade)
+  coachId    String?
+  coach      User?        @relation("CoachRoutines", fields: [coachId], references: [id], onDelete: SetNull)
+  isTemplate Boolean      @default(false)
+  archivedAt DateTime?
+  startsOn   DateTime
+  endsOn     DateTime
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+  days       WorkoutDay[]
+
+  @@index([studentId])
+  @@index([studentId, archivedAt])
+  @@index([coachId])
+  @@index([isTemplate])
+  @@map("routines")
+}
+
+model WorkoutDay {
+  id        String         @id @default(uuid())
+  routineId String
+  routine   Routine        @relation(fields: [routineId], references: [id], onDelete: Cascade)
+  sortOrder Int
+  weekday   Int
+  name      String
+  notes     String?
+  exercises ExerciseItem[]
+
+  @@unique([routineId, sortOrder])
+  @@unique([routineId, weekday])
+  @@map("workout_days")
+}
+
+model ExerciseItem {
+  id               String        @id @default(uuid())
+  workoutDayId     String
+  workoutDay       WorkoutDay    @relation(fields: [workoutDayId], references: [id], onDelete: Cascade)
+  orderLabel       String
+  name             String
+  groupName        String?
+  prescriptionText String?
+  sets             Int?
+  reps             Int?
+  targetWeight     Decimal?      @db.Decimal(6, 2)
+  restSeconds      Int?
+  coachNotes       String?
+  videoUrl         String?
+  embedUrl         String?
+  logs             ExerciseLog[]
+
+  @@unique([workoutDayId, orderLabel])
+  @@index([workoutDayId])
+  @@map("exercise_items")
+}
+
+model ExerciseLog {
+  id             String       @id @default(uuid())
+  exerciseItemId String
+  exerciseItem   ExerciseItem @relation(fields: [exerciseItemId], references: [id], onDelete: Cascade)
+  studentId      String
+  student        User         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  rpe            Int
+  weightKg       Decimal?     @db.Decimal(6, 2)
+  notes          String?
+  videoUrl       String?
+  embedUrl       String?
+  completedAt    DateTime     @default(now())
+
+  @@index([studentId, completedAt])
+  @@index([exerciseItemId])
+  @@map("exercise_logs")
+}
+
+model Payment {
+  id        String        @id @default(uuid())
+  studentId String
+  student   User          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  period    String
+  status    PaymentStatus
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@unique([studentId, period])
+  @@index([studentId, period])
+  @@index([status])
+  @@map("payments")
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType
+  title     String
+  body      String
+  readAt    DateTime?
+  metadata  Json?
+  createdAt DateTime         @default(now())
+
+  @@index([userId, readAt])
+  @@index([userId, createdAt])
+  @@map("notifications")
+}

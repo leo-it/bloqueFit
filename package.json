@@ -1,0 +1,21 @@
+{
+  "name": "bloquefit",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspaces --if-present",
+    "dev:api": "npm run dev -w @bloquefit/api",
+    "dev:web": "npm run dev -w @bloquefit/web",
+    "postinstall": "npm run build -w @bloquefit/shared",
+    "build": "npm run build -w @bloquefit/shared && npm run build -w @bloquefit/api && npm run build -w @bloquefit/web",
+    "db:generate": "npm run prisma:generate -w @bloquefit/api",
+    "db:migrate": "npm run prisma:migrate -w @bloquefit/api",
+    "db:seed": "npm run prisma:seed -w @bloquefit/api"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

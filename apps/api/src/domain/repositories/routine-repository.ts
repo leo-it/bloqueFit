@@ -1,0 +1,67 @@
+import { RoutineProps } from "../entities/routine";
+
+export type UpsertRoutineInput = {
+  studentId: string;
+  coachId: string;
+  name: string;
+  startsOn: Date;
+  endsOn: Date;
+  days: Array<{
+    sortOrder: number;
+    weekday: number;
+    name: string;
+    notes: string | null;
+    exercises: Array<{
+      orderLabel: string;
+      name: string;
+      groupName: string | null;
+      prescriptionText: string | null;
+      sets: number | null;
+      reps: number | null;
+      targetWeight: number | null;
+      restSeconds: number | null;
+      coachNotes: string | null;
+      videoUrl: string | null;
+      embedUrl: string | null;
+    }>;
+  }>;
+};
+
+export interface RoutineRepository {
+  findByStudentId(studentId: string): Promise<RoutineProps | null>;
+  findById(id: string): Promise<RoutineProps | null>;
+  listByStudentId(studentId: string): Promise<RoutineProps[]>;
+  archiveCurrent(studentId: string, archivedAt: Date): Promise<void>;
+  createCurrent(input: {
+    studentId: string;
+    coachId: string;
+    name: string;
+    startsOn: Date;
+    endsOn: Date;
+    days?: Array<{
+      sortOrder: number;
+      weekday: number;
+      name: string;
+      notes: string | null;
+      exercises: Array<{
+        orderLabel: string;
+        name: string;
+        groupName: string | null;
+        prescriptionText: string | null;
+        sets: number | null;
+        reps: number | null;
+        targetWeight: number | null;
+        restSeconds: number | null;
+        coachNotes: string | null;
+        videoUrl: string | null;
+        embedUrl: string | null;
+      }>;
+    }>;
+  }): Promise<RoutineProps>;
+  findTemplate(): Promise<RoutineProps | null>;
+  findExerciseById(exerciseItemId: string): Promise<{
+    exercise: RoutineProps["days"][number]["exercises"][number];
+    routine: RoutineProps;
+  } | null>;
+  replaceForStudent(input: UpsertRoutineInput): Promise<RoutineProps>;
+}

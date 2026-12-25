@@ -1,0 +1,268 @@
+"use client";
+
+import { AppShell } from "@/components/app-shell";
+import { RpeSelector } from "@/components/rpe-selector";
+import { useSession } from "@/components/session-provider";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { api, ApiError } from "@/lib/api";
+import { groupExercises } from "@/lib/exercise-groups";
+import { Exercise, Routine } from "@/lib/types";
+import { weekdayLabel } from "@/lib/weekdays";
+import { saveExerciseLogSchema } from "@bloquefit/shared";
+import { FormEvent, useEffect, useMemo, useState } from "react";
+
+function restLabelFor(exercise: Exercise): string {
+  if (!exercise.restSeconds) {
+    return "";
+  }
+  const minutes = Math.round(exercise.restSeconds / 60);
+  return minutes > 0 ? `${minutes} min` : `${exercise.restSeconds}s`;
+}
+
+export default function TrainPage() {
+  const { me, token } = useSession();
+  const [routine, setRoutine] = useState<Routine | null>(null);
+  const [dayIndex, setDayIndex] = useState(0);
+  const [openExerciseId, setOpenExerciseId] = useState<string | null>(null);
+  const [rpe, setRpe] = useState(6);
+  const [notes, setNotes] = useState("");
+  const [weightKg, setWeightKg] = useState("");
+  const [videoUrl, setVideoUrl] = useState("");
+  const [message, setMessage] = useState<string | null>(null);
+
+  async function loadRoutine() {
+    if (!token || me?.trialExpired) {
+      return;
+    }
+    const next = await api<Routine>("/me/routine", token);
+    setRoutine(next);
+  }
+
+  useEffect(() => {
+    void loadRoutine();
+  }, [token, me]);
+
+  const days = useMemo(
+    () => [...(routine?.days ?? [])].sort((left, right) => left.weekday - right.weekday),
+    [routine],
+  );
+  const day = days[dayIndex];
+  const groups = groupExercises(day?.exercises ?? []);
+  const completedIds = new Set(routine?.completedExerciseIds ?? []);
+  const dayCompleted = Boolean(
+    day && day.exercises.length > 0 && day.exercises.every((item) => completedIds.has(item.id)),
+  );
+
+  useEffect(() => {
+    setOpenExerciseId(day?.exercises[0]?.id ?? null);
+    setMessage(null);
+    setNotes("");
+    setWeightKg("");
+    setVideoUrl("");
+    setRpe(6);
+  }, [day?.id]);
+
+  function openExercise(exerciseId: string) {
+    setOpenExerciseId(exerciseId);
+    setMessage(null);
+    setNotes("");
+    setWeightKg("");
+    setVideoUrl("");
+    setRpe(6);
+  }
+
+  async function onSubmit(event: FormEvent, exercise: Exercise) {
+    event.preventDefault();
+    if (!token || completedIds.has(exercise.id)) {
+      return;
+    }
+    const payload = {
+      exerciseItemId: exercise.id,
+      rpe,
+      notes: notes || undefined,
+      weightKg: weightKg ? Number(weightKg) : undefined,
+      videoUrl: videoUrl || undefined,
+    };
+    const parsed = saveExerciseLogSchema.safeParse(payload);
+    if (!parsed.success) {
+      setMessage("Revisá RPE, peso, notas o el link de video.");
+      return;
+    }
+    try {
+      await api("/exercise-logs", token, {
+        method: "POST",
+        body: JSON.stringify(parsed.data),
+      });
+      setMessage("Ejercicio registrado.");
+      setNotes("");
+      setVideoUrl("");
+      await loadRoutine();
+      const currentIndex = day?.exercises.findIndex((item) => item.id === exercise.id) ?? -1;
+      const next = currentIndex >= 0 ? day?.exercises[currentIndex + 1] : undefined;
+      if (next) {
+        setOpenExerciseId(next.id);
+      }
+    } catch (error) {
+      if (error instanceof ApiError && error.message === "EXERCISE_ALREADY_COMPLETED") {
+        setMessage("Este ejercicio ya está completo esta semana.");
+        await loadRoutine();
+        return;
+      }
+      setMessage("No pudimos guardar el feedback.");
+    }
+  }
+
+  if (me?.trialExpired) {
+    return (
+      <AppShell>
+        <Card>
+          <h1 className="text-2xl font-bold">Tu prueba terminó</h1>
+          <p className="mt-2 text-muted">No podés ejecutar la rutina hasta que un coach te vincule.</p>
+        </Card>
+      </AppShell>
+    );
+  }
+
+  return (
+    <AppShell>
+      <div className="mx-auto max-w-2xl space-y-4">
+        <h1 className="text-3xl font-bold">Entrenamiento</h1>
+        {routine ? (
+          <div className="flex flex-wrap gap-2">
+            {days.map((item, index) => {
+              const done =
+                item.exercises.length > 0 &&
+                item.exercises.every((exerciseItem) => completedIds.has(exerciseItem.id));
+              return (
+                <Button
+                  key={item.id}
+                  type="button"
+                  variant={index === dayIndex ? "primary" : "secondary"}
+                  onClick={() => setDayIndex(index)}
+                >
+                  {weekdayLabel(item.weekday)}
+                  {done ? " · listo" : ""}
+                </Button>
+              );
+            })}
+          </div>
+        ) : (
+          <p>Cargando rutina…</p>
+        )}
+        {dayCompleted ? (
+          <Card>
+            <p>Este día ya está completo esta semana. Vas a poder repetirlo la semana que viene.</p>
+          </Card>
+        ) : null}
+        {groups.map((group) => (
+          <Card key={group.name ?? group.exercises[0]?.id} className="space-y-3">
+            {group.name ? <h2 className="text-2xl font-bold">{group.name}</h2> : null}
+            <div className="space-y-2">
+              {group.exercises.map((exercise) => {
+                const open = openExerciseId === exercise.id;
+                const done = completedIds.has(exercise.id);
+                const restLabel = restLabelFor(exercise);
+                return (
+                  <div key={exercise.id} className="overflow-hidden rounded-xl border border-line">
+                    <button
+                      type="button"
+                      className="flex min-h-touch w-full items-center justify-between gap-3 bg-raised px-4 py-3 text-left"
+                      aria-expanded={open}
+                      onClick={() => {
+                        if (open) {
+                          setOpenExerciseId(null);
+                          return;
+                        }
+                        openExercise(exercise.id);
+                      }}
+                    >
+                      <span className="font-semibold">
+                        {exercise.orderLabel}. {exercise.name}
+                        {done ? " · listo" : ""}
+                      </span>
+                      <span className="text-sm text-muted">{open ? "Cerrar" : "Abrir"}</span>
+                    </button>
+                    {open ? (
+                      <div className="space-y-4 p-4">
+                        {exercise.coachNotes ? <p>{exercise.coachNotes}</p> : null}
+                        {exercise.prescriptionText ? (
+                          <p className="text-lg">{exercise.prescriptionText}</p>
+                        ) : (
+                          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                            <div>
+                              <dt className="text-sm text-muted">Series</dt>
+                              <dd className="text-xl font-semibold">{exercise.sets}</dd>
+                            </div>
+                            <div>
+                              <dt className="text-sm text-muted">Reps</dt>
+                              <dd className="text-xl font-semibold">{exercise.reps}</dd>
+                            </div>
+                            <div>
+                              <dt className="text-sm text-muted">Peso</dt>
+                              <dd className="text-xl font-semibold">{exercise.targetWeight ?? "-"} kg</dd>
+                            </div>
+                            <div>
+                              <dt className="text-sm text-muted">Pausa</dt>
+                              <dd className="text-xl font-semibold">{restLabel || "-"}</dd>
+                            </div>
+                          </dl>
+                        )}
+                        {exercise.embedUrl ? (
+                          <iframe
+                            title={`Video de ${exercise.name}`}
+                            src={exercise.embedUrl}
+                            className="aspect-video w-full rounded-xl"
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                            allowFullScreen
+                          />
+                        ) : null}
+                        {done ? (
+                          <p role="status">Este ejercicio ya está completo esta semana.</p>
+                        ) : (
+                          <form
+                            className="space-y-4"
+                            onSubmit={(event) => void onSubmit(event, exercise)}
+                          >
+                            <RpeSelector value={rpe} onChange={setRpe} />
+                            <Input
+                              label="Peso usado (kg)"
+                              name="weightKg"
+                              inputMode="decimal"
+                              value={weightKg}
+                              onChange={(event) => setWeightKg(event.target.value)}
+                            />
+                            <label className="flex flex-col gap-2 text-sm font-medium">
+                              Notas de la serie
+                              <textarea
+                                className="min-h-24 rounded-xl border border-line bg-bg p-3 text-base"
+                                maxLength={500}
+                                value={notes}
+                                onChange={(event) => setNotes(event.target.value)}
+                              />
+                            </label>
+                            <Input
+                              label="Link de video opcional"
+                              name="videoUrl"
+                              value={videoUrl}
+                              onChange={(event) => setVideoUrl(event.target.value)}
+                            />
+                            {message ? <p role="status">{message}</p> : null}
+                            <Button type="submit" className="w-full">
+                              Completar ejercicio
+                            </Button>
+                          </form>
+                        )}
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+        ))}
+      </div>
+    </AppShell>
+  );
+}

@@ -1,0 +1,76 @@
+import { saveExerciseLogSchema } from "@bloquefit/shared";
+import { User } from "../../domain/entities/user";
+import { NotificationType } from "../../domain/enums/notification-type";
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from "../../domain/errors/domain-error";
+import { RpeScore } from "../../domain/value-objects/rpe-score";
+import { VideoUrl } from "../../domain/value-objects/video-url";
+import { Clock } from "../ports/clock";
+import { UnitOfWork } from "../ports/unit-of-work";
+import { assertActiveStudentAccess } from "../ownership";
+
+function startOfIsoWeek(date: Date): Date {
+  const copy = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const day = copy.getUTCDay() || 7;
+  copy.setUTCDate(copy.getUTCDate() - day + 1);
+  return copy;
+}
+
+export class SaveExerciseLogUseCase {
+  constructor(
+    private readonly unitOfWork: UnitOfWork,
+    private readonly clock: Clock,
+  ) {}
+
+  async execute(actor: User, raw: unknown) {
+    const now = this.clock.now();
+    assertActiveStudentAccess(actor, now);
+    const parsed = saveExerciseLogSchema.safeParse(raw);
+    if (!parsed.success) {
+      throw new ValidationError("LOG_INVALID");
+    }
+    const rpe = RpeScore.create(parsed.data.rpe);
+    const video = VideoUrl.optional(
+      typeof parsed.data.videoUrl === "string" ? parsed.data.videoUrl : null,
+    );
+    return this.unitOfWork.run(async (ctx) => {
+      const found = await ctx.routines.findExerciseById(parsed.data.exerciseItemId);
+      if (!found) {
+        throw new NotFoundError("EXERCISE_NOT_FOUND");
+      }
+      const ownsAssignedRoutine =
+        found.routine.studentId === actor.id && actor.coachId !== null;
+      const ownsTemplate = actor.coachId === null && found.routine.isTemplate;
+      if (!ownsAssignedRoutine && !ownsTemplate) {
+        throw new ForbiddenError("OWNERSHIP_DENIED");
+      }
+      const weekStart = startOfIsoWeek(now);
+      if (await ctx.logs.hasLogSince(actor.id, parsed.data.exerciseItemId, weekStart)) {
+        throw new ConflictError("EXERCISE_ALREADY_COMPLETED");
+      }
+      const log = await ctx.logs.create({
+        exerciseItemId: parsed.data.exerciseItemId,
+        studentId: actor.id,
+        rpe: rpe.value,
+        weightKg: parsed.data.weightKg ?? null,
+        notes: parsed.data.notes ?? null,
+        videoUrl: video?.href ?? null,
+        embedUrl: video?.embedUrl ?? null,
+        completedAt: now,
+      });
+      if (actor.coachId) {
+        await ctx.notifications.create({
+          userId: actor.coachId,
+          type: NotificationType.FEEDBACK_SENT,
+          title: "Nuevo feedback",
+          body: `${actor.props.displayName} registró RPE ${rpe.value} en ${found.exercise.name}.`,
+        });
+      }
+      return log;
+    });
+  }
+}
