@@ -8,6 +8,7 @@ datasource db {
 }
 
 enum Role {
+  ADMIN
   COACH
   STUDENT
 }
@@ -44,7 +45,8 @@ model User {
   createdAt     DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  invitesSent     StudentInvite[] @relation("CoachInvites")
+  invitesSent      StudentInvite[] @relation("CoachInvites")
+  coachInvitesSent CoachInvite[]   @relation("AdminCoachInvites")
   studentRoutines Routine[]       @relation("StudentRoutines")
   coachRoutines   Routine[]       @relation("CoachRoutines")
   logs            ExerciseLog[]
@@ -67,6 +69,18 @@ model StudentInvite {
   @@unique([email, coachId])
   @@index([email])
   @@map("student_invites")
+}
+
+model CoachInvite {
+  id          String    @id @default(uuid())
+  email       String    @unique
+  invitedById String
+  invitedBy   User      @relation("AdminCoachInvites", fields: [invitedById], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+  consumedAt  DateTime?
+
+  @@index([email])
+  @@map("coach_invites")
 }
 
 model Routine {

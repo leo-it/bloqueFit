@@ -4,6 +4,7 @@ import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { CLOCK } from "./application/ports/clock";
 import { AUTH_PROVIDER } from "./application/ports/auth-provider";
 import {
+  COACH_INVITE_REPOSITORY,
   INVITE_REPOSITORY,
   LOG_REPOSITORY,
   NOTIFICATION_REPOSITORY,
@@ -33,6 +34,10 @@ import {
 import { GetProgressUseCase } from "./application/use-cases/get-progress.use-case";
 import { DevLoginUseCase, DevRegisterUseCase } from "./application/use-cases/dev-auth.use-case";
 import {
+  InviteCoachUseCase,
+  ListCoachesUseCase,
+} from "./application/use-cases/coach-invite.use-cases";
+import {
   GetRoutineByIdUseCase,
   ListRoutineHistoryUseCase,
   SendCoachMessageUseCase,
@@ -48,11 +53,13 @@ import { PrismaExerciseLogRepository } from "./infrastructure/prisma/prisma-log.
 import { PrismaNotificationRepository } from "./infrastructure/prisma/prisma-notification.repository";
 import { PrismaPaymentRepository } from "./infrastructure/prisma/prisma-payment.repository";
 import { PrismaRoutineRepository } from "./infrastructure/prisma/prisma-routine.repository";
+import { PrismaCoachInviteRepository } from "./infrastructure/prisma/prisma-coach-invite.repository";
 import { PrismaStudentInviteRepository } from "./infrastructure/prisma/prisma-invite.repository";
 import { PrismaUnitOfWork } from "./infrastructure/prisma/prisma-unit-of-work";
 import { PrismaUserRepository } from "./infrastructure/prisma/prisma-user.repository";
 import { PrismaService } from "./infrastructure/prisma/prisma.service";
 import { AuthController } from "./presentation/controllers/auth.controller";
+import { CoachesController } from "./presentation/controllers/coaches.controller";
 import { HealthController } from "./presentation/controllers/health.controller";
 import { LogsController } from "./presentation/controllers/logs.controller";
 import { NotificationsController } from "./presentation/controllers/notifications.controller";
@@ -73,6 +80,7 @@ import { RolesGuard } from "./presentation/guards/roles.guard";
   controllers: [
     HealthController,
     AuthController,
+    CoachesController,
     StudentsController,
     RoutinesController,
     LogsController,
@@ -108,6 +116,11 @@ import { RolesGuard } from "./presentation/guards/roles.guard";
       inject: [PrismaService],
     },
     {
+      provide: COACH_INVITE_REPOSITORY,
+      useFactory: (prisma: PrismaService) => new PrismaCoachInviteRepository(prisma),
+      inject: [PrismaService],
+    },
+    {
       provide: ROUTINE_REPOSITORY,
       useFactory: (prisma: PrismaService) => new PrismaRoutineRepository(prisma),
       inject: [PrismaService],
@@ -134,7 +147,7 @@ import { RolesGuard } from "./presentation/guards/roles.guard";
     },
     {
       provide: SyncAuthUseCase,
-      useFactory: (auth, uow, clock) => new SyncAuthUseCase(auth, uow, clock, env.coachEmails),
+      useFactory: (auth, uow, clock) => new SyncAuthUseCase(auth, uow, clock, env.adminEmails),
       inject: [AUTH_PROVIDER, UNIT_OF_WORK, CLOCK],
     },
     {
@@ -149,8 +162,18 @@ import { RolesGuard } from "./presentation/guards/roles.guard";
     },
     {
       provide: DevRegisterUseCase,
-      useFactory: (users, clock) => new DevRegisterUseCase(users, clock, env.coachEmails),
-      inject: [USER_REPOSITORY, CLOCK],
+      useFactory: (uow, clock) => new DevRegisterUseCase(uow, clock, env.adminEmails),
+      inject: [UNIT_OF_WORK, CLOCK],
+    },
+    {
+      provide: InviteCoachUseCase,
+      useFactory: (users, invites) => new InviteCoachUseCase(users, invites),
+      inject: [USER_REPOSITORY, COACH_INVITE_REPOSITORY],
+    },
+    {
+      provide: ListCoachesUseCase,
+      useFactory: (users, invites) => new ListCoachesUseCase(users, invites),
+      inject: [USER_REPOSITORY, COACH_INVITE_REPOSITORY],
     },
     {
       provide: UpdateProfileUseCase,

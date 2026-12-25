@@ -2,6 +2,7 @@
 
 import { useSession } from "@/components/session-provider";
 import { Button } from "@/components/ui/button";
+import { isCoachRole } from "@/lib/types";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ReactNode, useEffect } from "react";
@@ -20,12 +21,18 @@ const coachLinks = [
   { href: "/notifications", label: "Avisos" },
 ];
 
+const adminLinks = [
+  { href: "/coach", label: "Alumnos" },
+  { href: "/coach/coaches", label: "Coaches" },
+  { href: "/notifications", label: "Avisos" },
+];
+
 function isActivePath(pathname: string, href: string): boolean {
   if (pathname === href) {
     return true;
   }
-  if (href === "/student") {
-    return false;
+  if (href === "/student" || href === "/coach") {
+    return href === "/coach" && pathname.startsWith("/coach/students");
   }
   return pathname.startsWith(`${href}/`);
 }
@@ -49,7 +56,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   }
 
-  const links = me.role === "COACH" ? coachLinks : studentLinks;
+  const links = me.role === "ADMIN" ? adminLinks : isCoachRole(me.role) ? coachLinks : studentLinks;
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[240px_1fr]">

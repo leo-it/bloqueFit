@@ -1,10 +1,11 @@
 import { devCredentialsSchema } from "@bloquefit/shared";
+import { User } from "../../domain/entities/user";
 import { Role } from "../../domain/enums/role";
 import { ForbiddenError, UnauthorizedError, ValidationError } from "../../domain/errors/domain-error";
 import { UserRepository } from "../../domain/repositories/user-repository";
-import { User } from "../../domain/entities/user";
 import { hashPassword, verifyPassword } from "../password";
 import { Clock } from "../ports/clock";
+import { UnitOfWork } from "../ports/unit-of-work";
 
 const TRIAL_DAYS = 14;
 
@@ -31,9 +32,9 @@ export class DevLoginUseCase {
 
 export class DevRegisterUseCase {
   constructor(
-    private readonly users: UserRepository,
+    private readonly unitOfWork: UnitOfWork,
     private readonly clock: Clock,
-    private readonly coachEmails: string[],
+    private readonly adminEmails: string[],
   ) {}
 
   async execute(raw: unknown): Promise<{ token: string }> {
@@ -42,33 +43,75 @@ export class DevRegisterUseCase {
       throw new ValidationError("CREDENTIALS_INVALID");
     }
     const email = parsed.data.email.trim().toLowerCase();
-    const existing = await this.users.findByEmail(email);
     const passwordHash = await hashPassword(parsed.data.password);
-    if (existing) {
-      if (existing.isDeactivated()) {
-        throw new ForbiddenError("ACCOUNT_DISABLED");
-      }
-      await this.users.setPasswordHash(existing.id, passwordHash);
-      if (!existing.props.externalId) {
-        await this.users.update(
-          new User({
-            ...existing.props,
-            externalId: `dev-${email}`,
-          }),
-        );
-      }
-      return { token: `dev:${email}` };
-    }
     const now = this.clock.now();
-    const isCoach = this.coachEmails.includes(email);
-    await this.users.create({
-      externalId: `dev-${email}`,
-      email,
-      displayName: email.split("@")[0] ?? "Usuario",
-      role: isCoach ? Role.COACH : Role.STUDENT,
-      coachId: null,
-      trialEndsAt: isCoach ? null : new Date(now.getTime() + TRIAL_DAYS * 24 * 60 * 60 * 1000),
-      passwordHash,
+    await this.unitOfWork.run(async (ctx) => {
+      const existing = await ctx.users.findByEmail(email);
+      if (existing) {
+        if (existing.isDeactivated()) {
+          throw new ForbiddenError("ACCOUNT_DISABLED");
+        }
+        await ctx.users.setPasswordHash(existing.id, passwordHash);
+        if (!existing.props.externalId) {
+          await ctx.users.update(
+            new User({
+              ...existing.props,
+              externalId: `dev-${email}`,
+            }),
+          );
+        }
+        return;
+      }
+      const isAdmin = this.adminEmails.includes(email);
+      const coachInvite = await ctx.coachInvites.findPendingByEmail(email);
+      const studentInvite = await ctx.invites.findPendingByEmail(email);
+      if (isAdmin) {
+        await ctx.users.create({
+          externalId: `dev-${email}`,
+          email,
+          displayName: email.split("@")[0] ?? "Admin",
+          role: Role.ADMIN,
+          coachId: null,
+          trialEndsAt: null,
+          passwordHash,
+        });
+        return;
+      }
+      if (coachInvite) {
+        await ctx.users.create({
+          externalId: `dev-${email}`,
+          email,
+          displayName: email.split("@")[0] ?? "Coach",
+          role: Role.COACH,
+          coachId: null,
+          trialEndsAt: null,
+          passwordHash,
+        });
+        await ctx.coachInvites.consume(coachInvite.id, now);
+        return;
+      }
+      if (studentInvite) {
+        await ctx.users.create({
+          externalId: `dev-${email}`,
+          email,
+          displayName: email.split("@")[0] ?? "Alumno",
+          role: Role.STUDENT,
+          coachId: studentInvite.coachId,
+          trialEndsAt: null,
+          passwordHash,
+        });
+        await ctx.invites.consume(studentInvite.id, now);
+        return;
+      }
+      await ctx.users.create({
+        externalId: `dev-${email}`,
+        email,
+        displayName: email.split("@")[0] ?? "Usuario",
+        role: Role.STUDENT,
+        coachId: null,
+        trialEndsAt: new Date(now.getTime() + TRIAL_DAYS * 24 * 60 * 60 * 1000),
+        passwordHash,
+      });
     });
     return { token: `dev:${email}` };
   }

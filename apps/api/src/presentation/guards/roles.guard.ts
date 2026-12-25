@@ -18,7 +18,16 @@ export class RolesGuard implements CanActivate {
       return true;
     }
     const request = context.switchToHttp().getRequest<{ user: User }>();
-    if (!roles.includes(request.user.role)) {
+    const allowed = roles.some((role) => {
+      if (role === Role.COACH) {
+        return request.user.isCoach();
+      }
+      if (role === Role.ADMIN) {
+        return request.user.isAdmin();
+      }
+      return request.user.role === role;
+    });
+    if (!allowed) {
       throw new ForbiddenError("ROLE_FORBIDDEN");
     }
     return true;

@@ -72,6 +72,10 @@ export const createStudentSchema = z.object({
   displayName: nameSchema,
 });
 
+export const inviteCoachSchema = z.object({
+  email: emailSchema,
+});
+
 export const updatePaymentSchema = z.object({
   status: z.enum(["PAID", "PENDING", "OVERDUE"]),
 });

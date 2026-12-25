@@ -38,7 +38,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!loading && me) {
-      router.replace(me.role === "COACH" ? "/coach" : "/student");
+      router.replace(me.role === "STUDENT" ? "/student" : "/coach");
     }
   }, [loading, me, router]);
 
@@ -105,7 +105,7 @@ export default function LoginPage() {
           </label>
           {dev ? (
             <p className="text-sm text-muted">
-              Cuentas de prueba: coach@bloquefit.local, lucia@bloquefit.local o
+              Cuentas de prueba: coach@bloquefit.local (admin), lucia@bloquefit.local o
               martin@bloquefit.local. Contraseña: bloquefit
             </p>
           ) : null}

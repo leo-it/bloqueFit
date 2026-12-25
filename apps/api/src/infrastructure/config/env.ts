@@ -6,7 +6,7 @@ const envSchema = z
     PORT: z.coerce.number().int().positive().default(3011),
     DATABASE_URL: z.string().min(1),
     CORS_ORIGINS: z.string().min(1),
-    COACH_EMAILS: z.string().min(1),
+    ADMIN_EMAILS: z.string().min(1),
     AUTH_DEV_BYPASS: z
       .enum(["true", "false"])
       .default("false")
@@ -34,7 +34,7 @@ const envSchema = z
 
 export type AppEnv = z.infer<typeof envSchema> & {
   corsOrigins: string[];
-  coachEmails: string[];
+  adminEmails: string[];
 };
 
 export function loadEnv(raw: NodeJS.ProcessEnv = process.env): AppEnv {
@@ -45,6 +45,6 @@ export function loadEnv(raw: NodeJS.ProcessEnv = process.env): AppEnv {
   return {
     ...parsed.data,
     corsOrigins: parsed.data.CORS_ORIGINS.split(",").map((item) => item.trim()),
-    coachEmails: parsed.data.COACH_EMAILS.split(",").map((item) => item.trim().toLowerCase()),
+    adminEmails: parsed.data.ADMIN_EMAILS.split(",").map((item) => item.trim().toLowerCase()),
   };
 }

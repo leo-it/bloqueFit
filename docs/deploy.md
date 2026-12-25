@@ -12,7 +12,8 @@
 - `NODE_ENV=production`
 - `AUTH_DEV_BYPASS=false`
 - `CORS_ORIGINS` solo el dominio de Vercel
-- `COACH_EMAILS` con emails reales de coaches
+- `ADMIN_EMAILS` con los emails de los admins iniciales, separados por coma
+- Los coaches se invitan desde la app; el rol se activa en el primer ingreso
 - `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`
 - Ejecutar `prisma migrate deploy` en release
 - Health: `GET /health`

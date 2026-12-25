@@ -13,7 +13,7 @@ export class SyncAuthUseCase {
     private readonly authProvider: AuthProvider,
     private readonly unitOfWork: UnitOfWork,
     private readonly clock: Clock,
-    private readonly coachEmails: string[],
+    private readonly adminEmails: string[],
   ) {}
 
   async execute(token: string): Promise<MeDto> {
@@ -28,11 +28,22 @@ export class SyncAuthUseCase {
         (await ctx.users.findByExternalId(identity.externalId)) ??
         (await ctx.users.findByEmail(email));
       const invite = await ctx.invites.findPendingByEmail(email);
-      const isCoach = this.coachEmails.includes(email);
+      const coachInvite = await ctx.coachInvites.findPendingByEmail(email);
+      const isAdmin = this.adminEmails.includes(email);
 
       if (!existing) {
-        if (isCoach) {
+        if (isAdmin) {
           return ctx.users.create({
+            externalId: identity.externalId,
+            email,
+            displayName: email.split("@")[0] ?? "Admin",
+            role: Role.ADMIN,
+            coachId: null,
+            trialEndsAt: null,
+          });
+        }
+        if (coachInvite) {
+          const created = await ctx.users.create({
             externalId: identity.externalId,
             email,
             displayName: email.split("@")[0] ?? "Coach",
@@ -40,6 +51,8 @@ export class SyncAuthUseCase {
             coachId: null,
             trialEndsAt: null,
           });
+          await ctx.coachInvites.consume(coachInvite.id, now);
+          return created;
         }
         if (invite) {
           const created = await ctx.users.create({
@@ -68,13 +81,21 @@ export class SyncAuthUseCase {
       if (!existing.props.externalId) {
         next = new User({ ...existing.props, externalId: identity.externalId });
       }
-      if (isCoach && next.role !== Role.COACH) {
+      if (isAdmin && next.role !== Role.ADMIN) {
+        next = new User({
+          ...next.props,
+          role: Role.ADMIN,
+          coachId: null,
+          trialEndsAt: null,
+        });
+      } else if (coachInvite && next.role !== Role.ADMIN) {
         next = new User({
           ...next.props,
           role: Role.COACH,
           coachId: null,
           trialEndsAt: null,
         });
+        await ctx.coachInvites.consume(coachInvite.id, now);
       }
       if (invite && next.isStudent()) {
         if (next.coachId === null) {

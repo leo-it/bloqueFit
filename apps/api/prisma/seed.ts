@@ -100,6 +100,7 @@ async function main() {
   await prisma.workoutDay.deleteMany();
   await prisma.routine.deleteMany();
   await prisma.studentInvite.deleteMany();
+  await prisma.coachInvite.deleteMany();
   await prisma.user.deleteMany();
 
   const passwordHash = await hashPassword("bloquefit");
@@ -109,7 +110,7 @@ async function main() {
       externalId: "dev-coach@bloquefit.local",
       email: "coach@bloquefit.local",
       displayName: "Coach Demo",
-      role: Role.COACH,
+      role: Role.ADMIN,
       passwordHash,
     },
   });

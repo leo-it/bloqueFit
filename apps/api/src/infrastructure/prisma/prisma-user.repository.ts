@@ -21,6 +21,14 @@ export class PrismaUserRepository implements UserRepository {
     return row ? toDomainUser(row) : null;
   }
 
+  async listCoaches(): Promise<User[]> {
+    const rows = await this.prisma.user.findMany({
+      where: { role: { in: ["ADMIN", "COACH"] } },
+      orderBy: { displayName: "asc" },
+    });
+    return rows.map(toDomainUser);
+  }
+
   async listStudentsByCoach(coachId: string): Promise<User[]> {
     const rows = await this.prisma.user.findMany({
       where: { coachId, role: "STUDENT" },

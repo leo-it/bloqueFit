@@ -1,4 +1,22 @@
-export type Role = "COACH" | "STUDENT";
+export type Role = "ADMIN" | "COACH" | "STUDENT";
+
+export function isCoachRole(role: Role): boolean {
+  return role === "ADMIN" || role === "COACH";
+}
+
+export type CoachDirectory = {
+  coaches: Array<{
+    id: string;
+    email: string;
+    displayName: string;
+    role: Role;
+    deactivated: boolean;
+  }>;
+  invites: Array<{
+    id: string;
+    email: string;
+  }>;
+};
 
 export type Me = {
   id: string;

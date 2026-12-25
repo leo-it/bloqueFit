@@ -11,6 +11,8 @@ MVP web para coaches y alumnos.
 5. `npm run dev:api` (puerto 3011) y `npm run dev:web` (puerto 3010)
 
 Con `AUTH_DEV_BYPASS=true` se entra con contraseña `bloquefit`:
-- coach@bloquefit.local
+- coach@bloquefit.local (admin, también trabaja como coach)
 - lucia@bloquefit.local
 - martin@bloquefit.local
+
+`ADMIN_EMAILS` define los admins iniciales. Los coaches se invitan desde la app.

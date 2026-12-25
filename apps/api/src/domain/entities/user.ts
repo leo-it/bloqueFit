@@ -33,8 +33,12 @@ export class User {
     return this.props.coachId;
   }
 
+  isAdmin(): boolean {
+    return this.props.role === Role.ADMIN;
+  }
+
   isCoach(): boolean {
-    return this.props.role === Role.COACH;
+    return this.props.role === Role.COACH || this.props.role === Role.ADMIN;
   }
 
   isStudent(): boolean {
