@@ -45,9 +45,23 @@ export const saveExerciseLogSchema = z.object({
   videoUrl: optionalVideoUrlSchema,
 });
 
-export const passwordSchema = z.string().min(8).max(72);
+export const loginPasswordSchema = z.string().min(8).max(72);
+
+export const passwordSchema = z
+  .string()
+  .min(8)
+  .max(20)
+  .regex(/[a-z]/)
+  .regex(/[A-Z]/)
+  .regex(/[0-9]/)
+  .regex(/[^A-Za-z0-9]/);
 
 export const devCredentialsSchema = z.object({
+  email: emailSchema,
+  password: loginPasswordSchema,
+});
+
+export const devRegisterSchema = z.object({
   email: emailSchema,
   password: passwordSchema,
 });

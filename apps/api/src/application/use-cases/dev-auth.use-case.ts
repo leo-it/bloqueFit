@@ -1,4 +1,4 @@
-import { devCredentialsSchema } from "@bloquefit/shared";
+import { devCredentialsSchema, devRegisterSchema } from "@bloquefit/shared";
 import { User } from "../../domain/entities/user";
 import { Role } from "../../domain/enums/role";
 import { ForbiddenError, UnauthorizedError, ValidationError } from "../../domain/errors/domain-error";
@@ -38,7 +38,7 @@ export class DevRegisterUseCase {
   ) {}
 
   async execute(raw: unknown): Promise<{ token: string }> {
-    const parsed = devCredentialsSchema.safeParse(raw);
+    const parsed = devRegisterSchema.safeParse(raw);
     if (!parsed.success) {
       throw new ValidationError("CREDENTIALS_INVALID");
     }

@@ -14,9 +14,13 @@ import {
   registerEmail,
   saveRememberedCredentials,
 } from "@/lib/auth";
+import { passwordSchema } from "@bloquefit/shared";
 import { useSession } from "@/components/session-provider";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
+
+const PASSWORD_HINT =
+  "Para crear cuenta: 8 a 20 caracteres, con mayúscula, minúscula, número y un símbolo.";
 
 export default function LoginPage() {
   const { me, loading, refresh } = useSession();
@@ -92,7 +96,9 @@ export default function LoginPage() {
             onChange={(event) => setPassword(event.target.value)}
             required
             minLength={8}
+            maxLength={72}
           />
+          <p className="text-sm text-muted">{PASSWORD_HINT}</p>
           <label className="flex min-h-touch items-center gap-3 text-sm font-medium">
             <input
               type="checkbox"
@@ -123,14 +129,19 @@ export default function LoginPage() {
             type="button"
             variant="secondary"
             className="w-full"
-            onClick={() =>
+            onClick={() => {
+              const parsed = passwordSchema.safeParse(password);
+              if (!parsed.success) {
+                setError(PASSWORD_HINT);
+                return;
+              }
               void (dev ? registerDev(email, password) : registerEmail(email, password))
                 .then(() => {
                   persistRememberChoice();
                   return refresh();
                 })
-                .catch(() => setError("No pudimos crear la cuenta. La contraseña necesita 8 caracteres."))
-            }
+                .catch(() => setError("No pudimos crear la cuenta. Revisá el email y la contraseña."));
+            }}
           >
             Crear cuenta
           </Button>
