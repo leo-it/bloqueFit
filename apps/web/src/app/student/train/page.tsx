@@ -6,7 +6,7 @@ import { useSession } from "@/components/session-provider";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
 import { withCoachQuery } from "@/lib/coach-selection";
 import { groupExercises } from "@/lib/exercise-groups";
 import { Exercise, Routine } from "@/lib/types";
@@ -57,31 +57,34 @@ export default function TrainPage() {
   const day = days[dayIndex];
   const groups = groupExercises(day?.exercises ?? []);
   const completedIds = new Set(routine?.completedExerciseIds ?? []);
+  const weekLogs = new Map((routine?.weekLogs ?? []).map((log) => [log.exerciseItemId, log]));
   const dayCompleted = Boolean(
     day && day.exercises.length > 0 && day.exercises.every((item) => completedIds.has(item.id)),
   );
 
-  useEffect(() => {
-    setOpenExerciseId(day?.exercises[0]?.id ?? null);
+  function fillExerciseForm(exerciseId: string | null) {
+    const log = exerciseId ? weekLogs.get(exerciseId) : undefined;
     setMessage(null);
-    setNotes("");
-    setWeightKg("");
-    setVideoUrl("");
-    setRpe(6);
+    setNotes(log?.notes ?? "");
+    setWeightKg(log?.weightKg !== null && log?.weightKg !== undefined ? String(log.weightKg) : "");
+    setVideoUrl(log?.videoUrl ?? "");
+    setRpe(log?.rpe ?? 6);
+  }
+
+  useEffect(() => {
+    const firstId = day?.exercises[0]?.id ?? null;
+    setOpenExerciseId(firstId);
+    fillExerciseForm(firstId);
   }, [day?.id]);
 
   function openExercise(exerciseId: string) {
     setOpenExerciseId(exerciseId);
-    setMessage(null);
-    setNotes("");
-    setWeightKg("");
-    setVideoUrl("");
-    setRpe(6);
+    fillExerciseForm(exerciseId);
   }
 
   async function onSubmit(event: FormEvent, exercise: Exercise) {
     event.preventDefault();
-    if (!token || completedIds.has(exercise.id)) {
+    if (!token) {
       return;
     }
     const payload = {
@@ -101,21 +104,16 @@ export default function TrainPage() {
         method: "POST",
         body: JSON.stringify(parsed.data),
       });
-      setMessage("Ejercicio registrado.");
-      setNotes("");
-      setVideoUrl("");
+      setMessage(completedIds.has(exercise.id) ? "Cambios guardados." : "Ejercicio registrado.");
       await loadRoutine();
-      const currentIndex = day?.exercises.findIndex((item) => item.id === exercise.id) ?? -1;
-      const next = currentIndex >= 0 ? day?.exercises[currentIndex + 1] : undefined;
-      if (next) {
-        setOpenExerciseId(next.id);
+      if (!completedIds.has(exercise.id)) {
+        const currentIndex = day?.exercises.findIndex((item) => item.id === exercise.id) ?? -1;
+        const next = currentIndex >= 0 ? day?.exercises[currentIndex + 1] : undefined;
+        if (next) {
+          setOpenExerciseId(next.id);
+        }
       }
-    } catch (error) {
-      if (error instanceof ApiError && error.message === "EXERCISE_ALREADY_COMPLETED") {
-        setMessage("Este ejercicio ya está completo esta semana.");
-        await loadRoutine();
-        return;
-      }
+    } catch {
       setMessage("No pudimos guardar el feedback.");
     }
   }
@@ -225,41 +223,40 @@ export default function TrainPage() {
                           />
                         ) : null}
                         {done ? (
-                          <p role="status">Este ejercicio ya está completo esta semana.</p>
-                        ) : (
-                          <form
-                            className="space-y-4"
-                            onSubmit={(event) => void onSubmit(event, exercise)}
-                          >
-                            <RpeSelector value={rpe} onChange={setRpe} />
-                            <Input
-                              label="Peso usado (kg)"
-                              name="weightKg"
-                              inputMode="decimal"
-                              value={weightKg}
-                              onChange={(event) => setWeightKg(event.target.value)}
+                          <p role="status">Este ejercicio ya está completo esta semana. Podés editar el registro.</p>
+                        ) : null}
+                        <form
+                          className="space-y-4"
+                          onSubmit={(event) => void onSubmit(event, exercise)}
+                        >
+                          <RpeSelector value={rpe} onChange={setRpe} />
+                          <Input
+                            label="Peso usado (kg)"
+                            name="weightKg"
+                            inputMode="decimal"
+                            value={weightKg}
+                            onChange={(event) => setWeightKg(event.target.value)}
+                          />
+                          <label className="flex flex-col gap-2 text-sm font-medium">
+                            Notas de la serie
+                            <textarea
+                              className="min-h-24 rounded-xl border border-line bg-bg p-3 text-base"
+                              maxLength={500}
+                              value={notes}
+                              onChange={(event) => setNotes(event.target.value)}
                             />
-                            <label className="flex flex-col gap-2 text-sm font-medium">
-                              Notas de la serie
-                              <textarea
-                                className="min-h-24 rounded-xl border border-line bg-bg p-3 text-base"
-                                maxLength={500}
-                                value={notes}
-                                onChange={(event) => setNotes(event.target.value)}
-                              />
-                            </label>
-                            <Input
-                              label="Link de video opcional"
-                              name="videoUrl"
-                              value={videoUrl}
-                              onChange={(event) => setVideoUrl(event.target.value)}
-                            />
-                            {message ? <p role="status">{message}</p> : null}
-                            <Button type="submit" className="w-full">
-                              Completar ejercicio
-                            </Button>
-                          </form>
-                        )}
+                          </label>
+                          <Input
+                            label="Link de video opcional"
+                            name="videoUrl"
+                            value={videoUrl}
+                            onChange={(event) => setVideoUrl(event.target.value)}
+                          />
+                          {message ? <p role="status">{message}</p> : null}
+                          <Button type="submit" className="w-full">
+                            {done ? "Guardar cambios" : "Completar ejercicio"}
+                          </Button>
+                        </form>
                       </div>
                     ) : null}
                   </div>

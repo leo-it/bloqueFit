@@ -1,12 +1,7 @@
 import { saveExerciseLogSchema } from "@bloquefit/shared";
 import { User } from "../../domain/entities/user";
 import { NotificationType } from "../../domain/enums/notification-type";
-import {
-  ConflictError,
-  ForbiddenError,
-  NotFoundError,
-  ValidationError,
-} from "../../domain/errors/domain-error";
+import { ForbiddenError, NotFoundError, ValidationError } from "../../domain/errors/domain-error";
 import { RpeScore } from "../../domain/value-objects/rpe-score";
 import { VideoUrl } from "../../domain/value-objects/video-url";
 import { Clock } from "../ports/clock";
@@ -54,17 +49,25 @@ export class SaveExerciseLogUseCase {
         throw new ForbiddenError("OWNERSHIP_DENIED");
       }
       const weekStart = startOfIsoWeek(now);
-      if (await ctx.logs.hasLogSince(actor.id, parsed.data.exerciseItemId, weekStart)) {
-        throw new ConflictError("EXERCISE_ALREADY_COMPLETED");
-      }
-      const log = await ctx.logs.create({
-        exerciseItemId: parsed.data.exerciseItemId,
-        studentId: actor.id,
+      const existing = await ctx.logs.findLatestSince(
+        actor.id,
+        parsed.data.exerciseItemId,
+        weekStart,
+      );
+      const payload = {
         rpe: rpe.value,
         weightKg: parsed.data.weightKg ?? null,
         notes: parsed.data.notes ?? null,
         videoUrl: video?.href ?? null,
         embedUrl: video?.embedUrl ?? null,
+      };
+      if (existing) {
+        return ctx.logs.update(existing.id, payload);
+      }
+      const log = await ctx.logs.create({
+        exerciseItemId: parsed.data.exerciseItemId,
+        studentId: actor.id,
+        ...payload,
         completedAt: now,
       });
       if (found.routine.coachId) {

@@ -3,6 +3,7 @@ import {
   CreateExerciseLogInput,
   ExerciseLogRecord,
   ExerciseLogRepository,
+  UpdateExerciseLogInput,
 } from "../../domain/repositories/exercise-log-repository";
 import { decimalToNumber } from "./mappers";
 
@@ -46,6 +47,15 @@ export class PrismaExerciseLogRepository implements ExerciseLogRepository {
 
   async create(input: CreateExerciseLogInput): Promise<ExerciseLogRecord> {
     const row = await this.prisma.exerciseLog.create({
+      data: input,
+      include: logInclude,
+    });
+    return mapLog(row);
+  }
+
+  async update(id: string, input: UpdateExerciseLogInput): Promise<ExerciseLogRecord> {
+    const row = await this.prisma.exerciseLog.update({
+      where: { id },
       data: input,
       include: logInclude,
     });
@@ -96,6 +106,28 @@ export class PrismaExerciseLogRepository implements ExerciseLogRepository {
       distinct: ["exerciseItemId"],
     });
     return rows.map((row) => row.exerciseItemId);
+  }
+
+  async findSince(studentId: string, since: Date): Promise<ExerciseLogRecord[]> {
+    const rows = await this.prisma.exerciseLog.findMany({
+      where: { studentId, completedAt: { gte: since } },
+      include: logInclude,
+      orderBy: { completedAt: "desc" },
+    });
+    return rows.map(mapLog);
+  }
+
+  async findLatestSince(
+    studentId: string,
+    exerciseItemId: string,
+    since: Date,
+  ): Promise<ExerciseLogRecord | null> {
+    const row = await this.prisma.exerciseLog.findFirst({
+      where: { studentId, exerciseItemId, completedAt: { gte: since } },
+      include: logInclude,
+      orderBy: { completedAt: "desc" },
+    });
+    return row ? mapLog(row) : null;
   }
 
   async hasLogSince(studentId: string, exerciseItemId: string, since: Date): Promise<boolean> {

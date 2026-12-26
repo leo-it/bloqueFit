@@ -48,7 +48,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!loading && me) {
-      router.replace(me.role === "STUDENT" ? "/student" : "/coach");
+      router.replace(me.role === "STUDENT" ? "/student/train" : "/coach");
     }
   }, [loading, me, router]);
 

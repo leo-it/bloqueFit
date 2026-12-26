@@ -60,10 +60,24 @@ export class GetRoutineUseCase {
     studentId: string,
     now: Date,
   ) {
-    const completedExerciseIds = await this.logs.findCompletedExerciseIds(
-      studentId,
-      startOfIsoWeek(now),
-    );
-    return { ...routine, completedExerciseIds };
+    const weekStart = startOfIsoWeek(now);
+    const weekLogs = await this.logs.findSince(studentId, weekStart);
+    const latestByExercise = new Map<string, (typeof weekLogs)[number]>();
+    for (const log of weekLogs) {
+      if (!latestByExercise.has(log.exerciseItemId)) {
+        latestByExercise.set(log.exerciseItemId, log);
+      }
+    }
+    return {
+      ...routine,
+      completedExerciseIds: [...latestByExercise.keys()],
+      weekLogs: [...latestByExercise.values()].map((log) => ({
+        exerciseItemId: log.exerciseItemId,
+        rpe: log.rpe,
+        weightKg: log.weightKg,
+        notes: log.notes,
+        videoUrl: log.videoUrl,
+      })),
+    };
   }
 }

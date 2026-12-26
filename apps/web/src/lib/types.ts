@@ -70,6 +70,13 @@ export type Routine = {
   archivedAt?: string | null;
   days: WorkoutDay[];
   completedExerciseIds?: string[];
+  weekLogs?: Array<{
+    exerciseItemId: string;
+    rpe: number;
+    weightKg: number | null;
+    notes: string | null;
+    videoUrl: string | null;
+  }>;
 };
 
 export type RoutineHistoryItem = {

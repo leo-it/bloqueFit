@@ -69,7 +69,9 @@ export async function getAccessToken(): Promise<string | null> {
     const email = window.localStorage.getItem(DEV_KEY);
     return email ? `dev:${email}` : null;
   }
-  const user = getAuth(firebaseApp()).currentUser;
+  const auth = getAuth(firebaseApp());
+  await auth.authStateReady();
+  const user = auth.currentUser;
   if (!user) {
     return null;
   }
