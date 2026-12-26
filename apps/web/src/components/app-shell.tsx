@@ -64,7 +64,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[240px_1fr]">
-      <aside className="hidden border-r border-line bg-surface p-4 lg:flex lg:flex-col lg:gap-4">
+      <aside className="hidden border-r border-line bg-surface p-4 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:gap-4 lg:overflow-y-auto">
         <p className="text-xl font-bold">BloqueFit</p>
         <p className="text-sm text-muted">{me.displayName}</p>
         {me.role === "STUDENT" && me.coaches.length > 1 ? (
