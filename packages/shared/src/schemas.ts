@@ -66,6 +66,16 @@ export const devRegisterSchema = z.object({
   password: passwordSchema,
 });
 
+export const changePasswordSchema = z.object({
+  currentPassword: loginPasswordSchema,
+  newPassword: passwordSchema,
+});
+
+export const resetPasswordSchema = z.object({
+  email: emailSchema,
+  password: passwordSchema,
+});
+
 export const profileSchema = z.object({
   displayName: nameSchema.optional(),
   age: z.number().int().min(10).max(100).nullable().optional(),

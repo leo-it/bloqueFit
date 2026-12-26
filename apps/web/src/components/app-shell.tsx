@@ -92,17 +92,30 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
           ))}
         </nav>
-        <div className="mt-auto flex items-center gap-2">
-          <NotificationBell />
-          <Button variant="secondary" onClick={() => void signOut()}>
-            Salir
-          </Button>
+        <div className="mt-auto flex flex-col gap-2">
+          <Link
+            href="/account/password"
+            className={`min-h-touch rounded-xl px-3 py-2 font-medium ${
+              pathname.startsWith("/account/password") ? "bg-raised text-accent" : "text-text"
+            }`}
+          >
+            Contraseña
+          </Link>
+          <div className="flex items-center gap-2">
+            <NotificationBell />
+            <Button variant="secondary" onClick={() => void signOut()}>
+              Salir
+            </Button>
+          </div>
         </div>
       </aside>
       <div className="flex min-h-screen flex-col">
         <header className="flex items-center justify-between border-b border-line px-4 py-3 lg:hidden">
           <p className="text-lg font-bold">BloqueFit</p>
           <div className="flex items-center gap-2">
+            <Link href="/account/password" className="text-sm font-semibold text-accent">
+              Contraseña
+            </Link>
             <NotificationBell />
             <Button variant="ghost" onClick={() => void signOut()}>
               Salir

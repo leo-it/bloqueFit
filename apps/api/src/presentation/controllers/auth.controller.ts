@@ -1,6 +1,11 @@
 import { Body, Controller, Get, NotFoundException, Patch, Post, Req, UseGuards } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
-import { DevLoginUseCase, DevRegisterUseCase } from "../../application/use-cases/dev-auth.use-case";
+import {
+  DevChangePasswordUseCase,
+  DevLoginUseCase,
+  DevRegisterUseCase,
+  DevResetPasswordUseCase,
+} from "../../application/use-cases/dev-auth.use-case";
 import { GetMeUseCase } from "../../application/use-cases/get-me.use-case";
 import { UpdateProfileUseCase } from "../../application/use-cases/student-management.use-cases";
 import { SyncAuthUseCase } from "../../application/use-cases/sync-auth.use-case";
@@ -17,6 +22,8 @@ export class AuthController {
     private readonly getMe: GetMeUseCase,
     private readonly devLogin: DevLoginUseCase,
     private readonly devRegister: DevRegisterUseCase,
+    private readonly devChangePassword: DevChangePasswordUseCase,
+    private readonly devResetPassword: DevResetPasswordUseCase,
     private readonly updateProfile: UpdateProfileUseCase,
   ) {}
 
@@ -36,6 +43,25 @@ export class AuthController {
       throw new NotFoundException();
     }
     return this.devRegister.execute(body);
+  }
+
+  @Post("auth/dev-reset-password")
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  resetPassword(@Body() body: unknown) {
+    if (!env.AUTH_DEV_BYPASS) {
+      throw new NotFoundException();
+    }
+    return this.devResetPassword.execute(body);
+  }
+
+  @Post("auth/dev-change-password")
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @UseGuards(JwtAuthGuard)
+  changePassword(@CurrentUser() user: User, @Body() body: unknown) {
+    if (!env.AUTH_DEV_BYPASS) {
+      throw new NotFoundException();
+    }
+    return this.devChangePassword.execute(user, body);
   }
 
   @Post("auth/sync")

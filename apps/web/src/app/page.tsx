@@ -13,6 +13,8 @@ import {
   loginGoogle,
   registerDev,
   registerEmail,
+  requestPasswordReset,
+  resetPasswordDev,
   saveRememberedCredentials,
 } from "@/lib/auth";
 import { passwordSchema } from "@bloquefit/shared";
@@ -28,8 +30,11 @@ export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("coach@bloquefit.local");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [remember, setRemember] = useState(false);
+  const [recovering, setRecovering] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
   const dev = isDevBypass();
 
   useEffect(() => {
@@ -58,6 +63,7 @@ export default function LoginPage() {
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setError(null);
+    setMessage(null);
     try {
       if (dev) {
         await loginDev(email, password);
@@ -71,6 +77,38 @@ export default function LoginPage() {
     }
   }
 
+  async function onRecover(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    setMessage(null);
+    if (dev) {
+      const parsed = passwordSchema.safeParse(password);
+      if (!parsed.success) {
+        setError(PASSWORD_HINT);
+        return;
+      }
+      if (password !== confirmPassword) {
+        setError("Las contraseñas no coinciden.");
+        return;
+      }
+      try {
+        await resetPasswordDev(email, password);
+        setRecovering(false);
+        setConfirmPassword("");
+        setMessage("Contraseña actualizada. Ya podés ingresar.");
+      } catch {
+        setError("No pudimos restablecer la contraseña. Revisá el email.");
+      }
+      return;
+    }
+    try {
+      await requestPasswordReset(email);
+      setMessage("Si el email está registrado, te mandamos un enlace para elegir una nueva contraseña.");
+    } catch {
+      setError("No pudimos enviar el mail de recupero. Revisá el email e intentá de nuevo.");
+    }
+  }
+
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center p-6">
       <Card className="space-y-5">
@@ -78,88 +116,170 @@ export default function LoginPage() {
           <h1 className="text-3xl font-bold">BloqueFit</h1>
           <p className="mt-2 text-muted">Entrená con claridad. Seguí tu progreso sin planillas.</p>
         </div>
-        <form className="space-y-4" onSubmit={(event) => void onSubmit(event)}>
-          <Input
-            label="Email"
-            name="email"
-            type="email"
-            autoComplete="username"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            required
-          />
-          <PasswordInput
-            label="Contraseña"
-            name="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            required
-            minLength={8}
-            maxLength={72}
-          />
-          <p className="text-sm text-muted">{PASSWORD_HINT}</p>
-          <label className="flex min-h-touch items-center gap-3 text-sm font-medium">
-            <input
-              type="checkbox"
-              name="remember"
-              checked={remember}
-              onChange={(event) => setRemember(event.target.checked)}
-              className="h-5 w-5 accent-accent"
+        {recovering ? (
+          <form className="space-y-4" onSubmit={(event) => void onRecover(event)}>
+            <Input
+              label="Email"
+              name="email"
+              type="email"
+              autoComplete="username"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              required
             />
-            Recordar contraseña
-          </label>
-          {dev ? (
-            <p className="text-sm text-muted">
-              Cuentas de prueba: coach@bloquefit.local (admin), lucia@bloquefit.local o
-              martin@bloquefit.local. Contraseña: bloquefit
-            </p>
-          ) : null}
-          {error ? (
-            <p role="alert" className="text-danger">
-              {error}
-            </p>
-          ) : null}
-          <Button type="submit" className="w-full">
-            Ingresar
-          </Button>
-        </form>
-        <div className="space-y-3">
-          <Button
-            type="button"
-            variant="secondary"
-            className="w-full"
-            onClick={() => {
-              const parsed = passwordSchema.safeParse(password);
-              if (!parsed.success) {
-                setError(PASSWORD_HINT);
-                return;
-              }
-              void (dev ? registerDev(email, password) : registerEmail(email, password))
-                .then(() => {
-                  persistRememberChoice();
-                  return refresh();
-                })
-                .catch(() => setError("No pudimos crear la cuenta. Revisá el email y la contraseña."));
-            }}
-          >
-            Crear cuenta
-          </Button>
-          {dev ? null : (
+            {dev ? (
+              <>
+                <PasswordInput
+                  label="Nueva contraseña"
+                  name="newPassword"
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  required
+                  minLength={8}
+                  maxLength={20}
+                />
+                <PasswordInput
+                  label="Repetí la nueva contraseña"
+                  name="confirmPassword"
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                  required
+                  minLength={8}
+                  maxLength={20}
+                />
+                <p className="text-sm text-muted">{PASSWORD_HINT}</p>
+              </>
+            ) : (
+              <p className="text-sm text-muted">
+                Te vamos a mandar un mail para que elijas una nueva contraseña.
+              </p>
+            )}
+            {error ? (
+              <p role="alert" className="text-danger">
+                {error}
+              </p>
+            ) : null}
+            {message ? <p role="status">{message}</p> : null}
+            <Button type="submit" className="w-full">
+              {dev ? "Guardar nueva contraseña" : "Enviar mail de recupero"}
+            </Button>
             <Button
               type="button"
               variant="secondary"
               className="w-full"
-              onClick={() =>
-                void loginGoogle()
-                  .then(() => refresh())
-                  .catch(() => setError("No pudimos entrar con Google."))
-              }
+              onClick={() => {
+                setRecovering(false);
+                setError(null);
+                setMessage(null);
+              }}
             >
-              Continuar con Google
+              Volver al ingreso
             </Button>
-          )}
-        </div>
+          </form>
+        ) : (
+          <>
+            <form className="space-y-4" onSubmit={(event) => void onSubmit(event)}>
+              <Input
+                label="Email"
+                name="email"
+                type="email"
+                autoComplete="username"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                required
+              />
+              <PasswordInput
+                label="Contraseña"
+                name="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                required
+                minLength={8}
+                maxLength={72}
+              />
+              <p className="text-sm text-muted">{PASSWORD_HINT}</p>
+              <label className="flex min-h-touch items-center gap-3 text-sm font-medium">
+                <input
+                  type="checkbox"
+                  name="remember"
+                  checked={remember}
+                  onChange={(event) => setRemember(event.target.checked)}
+                  className="h-5 w-5 accent-accent"
+                />
+                Recordar contraseña
+              </label>
+              {dev ? (
+                <p className="text-sm text-muted">
+                  Cuentas de prueba: coach@bloquefit.local (admin), lucia@bloquefit.local o
+                  martin@bloquefit.local. Contraseña: bloquefit
+                </p>
+              ) : null}
+              {error ? (
+                <p role="alert" className="text-danger">
+                  {error}
+                </p>
+              ) : null}
+              {message ? <p role="status">{message}</p> : null}
+              <Button type="submit" className="w-full">
+                Ingresar
+              </Button>
+            </form>
+            <button
+              type="button"
+              className="text-sm font-medium text-accent underline"
+              onClick={() => {
+                setRecovering(true);
+                setError(null);
+                setMessage(null);
+                setPassword("");
+                setConfirmPassword("");
+              }}
+            >
+              Olvidé mi contraseña
+            </button>
+            <div className="space-y-3">
+              <Button
+                type="button"
+                variant="secondary"
+                className="w-full"
+                onClick={() => {
+                  const parsed = passwordSchema.safeParse(password);
+                  if (!parsed.success) {
+                    setError(PASSWORD_HINT);
+                    return;
+                  }
+                  void (dev ? registerDev(email, password) : registerEmail(email, password))
+                    .then(() => {
+                      persistRememberChoice();
+                      return refresh();
+                    })
+                    .catch(() =>
+                      setError("No pudimos crear la cuenta. Revisá el email y la contraseña."),
+                    );
+                }}
+              >
+                Crear cuenta
+              </Button>
+              {dev ? null : (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="w-full"
+                  onClick={() =>
+                    void loginGoogle()
+                      .then(() => refresh())
+                      .catch(() => setError("No pudimos entrar con Google."))
+                  }
+                >
+                  Continuar con Google
+                </Button>
+              )}
+            </div>
+          </>
+        )}
       </Card>
     </main>
   );

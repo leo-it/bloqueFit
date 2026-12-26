@@ -33,7 +33,12 @@ import {
   UnreadCountUseCase,
 } from "./application/use-cases/notification.use-cases";
 import { GetProgressUseCase } from "./application/use-cases/get-progress.use-case";
-import { DevLoginUseCase, DevRegisterUseCase } from "./application/use-cases/dev-auth.use-case";
+import {
+  DevChangePasswordUseCase,
+  DevLoginUseCase,
+  DevRegisterUseCase,
+  DevResetPasswordUseCase,
+} from "./application/use-cases/dev-auth.use-case";
 import {
   InviteCoachUseCase,
   ListCoachesUseCase,
@@ -171,6 +176,16 @@ import { RolesGuard } from "./presentation/guards/roles.guard";
       provide: DevRegisterUseCase,
       useFactory: (uow, clock) => new DevRegisterUseCase(uow, clock, env.adminEmails),
       inject: [UNIT_OF_WORK, CLOCK],
+    },
+    {
+      provide: DevChangePasswordUseCase,
+      useFactory: (users) => new DevChangePasswordUseCase(users),
+      inject: [USER_REPOSITORY],
+    },
+    {
+      provide: DevResetPasswordUseCase,
+      useFactory: (users) => new DevResetPasswordUseCase(users),
+      inject: [USER_REPOSITORY],
     },
     {
       provide: InviteCoachUseCase,

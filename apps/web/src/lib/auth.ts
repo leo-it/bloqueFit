@@ -1,11 +1,15 @@
 import { initializeApp, getApps } from "firebase/app";
 import {
+  EmailAuthProvider,
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
   getAuth,
+  reauthenticateWithCredential,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  updatePassword,
 } from "firebase/auth";
 
 const DEV_KEY = "bloquefit.dev.email";
@@ -84,6 +88,20 @@ async function postDevAuth(path: string, email: string, password: string): Promi
   window.localStorage.setItem(DEV_KEY, email.trim().toLowerCase());
 }
 
+async function postJson(path: string, body: unknown, token?: string): Promise<void> {
+  const response = await fetch(`${API_URL}${path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    throw new Error("AUTH_FAILED");
+  }
+}
+
 export async function loginDev(email: string, password: string): Promise<void> {
   await postDevAuth("/auth/dev-login", email, password);
 }
@@ -102,6 +120,45 @@ export async function registerEmail(email: string, password: string): Promise<vo
 
 export async function loginGoogle(): Promise<void> {
   await signInWithPopup(getAuth(firebaseApp()), new GoogleAuthProvider());
+}
+
+export function canChangePassword(): boolean {
+  if (isDevBypass()) {
+    return true;
+  }
+  const user = getAuth(firebaseApp()).currentUser;
+  return Boolean(user?.providerData.some((provider) => provider.providerId === "password"));
+}
+
+export async function requestPasswordReset(email: string): Promise<void> {
+  await sendPasswordResetEmail(getAuth(firebaseApp()), email.trim().toLowerCase(), {
+    url: window.location.origin,
+  });
+}
+
+export async function resetPasswordDev(email: string, password: string): Promise<void> {
+  await postJson("/auth/dev-reset-password", { email, password });
+}
+
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<void> {
+  if (isDevBypass()) {
+    const token = await getAccessToken();
+    if (!token) {
+      throw new Error("AUTH_FAILED");
+    }
+    await postJson("/auth/dev-change-password", { currentPassword, newPassword }, token);
+    return;
+  }
+  const user = getAuth(firebaseApp()).currentUser;
+  if (!user?.email) {
+    throw new Error("AUTH_FAILED");
+  }
+  const credential = EmailAuthProvider.credential(user.email, currentPassword);
+  await reauthenticateWithCredential(user, credential);
+  await updatePassword(user, newPassword);
 }
 
 export async function logout(): Promise<void> {

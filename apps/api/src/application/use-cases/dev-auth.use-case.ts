@@ -1,4 +1,9 @@
-import { devCredentialsSchema, devRegisterSchema } from "@bloquefit/shared";
+import {
+  changePasswordSchema,
+  devCredentialsSchema,
+  devRegisterSchema,
+  resetPasswordSchema,
+} from "@bloquefit/shared";
 import { User } from "../../domain/entities/user";
 import { Role } from "../../domain/enums/role";
 import { PaymentStatus } from "../../domain/enums/payment-status";
@@ -117,5 +122,43 @@ export class DevRegisterUseCase {
       });
     });
     return { token: `dev:${email}` };
+  }
+}
+
+export class DevChangePasswordUseCase {
+  constructor(private readonly users: UserRepository) {}
+
+  async execute(actor: User, raw: unknown): Promise<{ ok: true }> {
+    const parsed = changePasswordSchema.safeParse(raw);
+    if (!parsed.success) {
+      throw new ValidationError("PASSWORD_INVALID");
+    }
+    const hash = await this.users.getPasswordHash(actor.email);
+    if (!hash || !(await verifyPassword(parsed.data.currentPassword, hash))) {
+      throw new UnauthorizedError("INVALID_CREDENTIALS");
+    }
+    await this.users.setPasswordHash(actor.id, await hashPassword(parsed.data.newPassword));
+    return { ok: true };
+  }
+}
+
+export class DevResetPasswordUseCase {
+  constructor(private readonly users: UserRepository) {}
+
+  async execute(raw: unknown): Promise<{ ok: true }> {
+    const parsed = resetPasswordSchema.safeParse(raw);
+    if (!parsed.success) {
+      throw new ValidationError("PASSWORD_INVALID");
+    }
+    const email = parsed.data.email.trim().toLowerCase();
+    const user = await this.users.findByEmail(email);
+    if (!user) {
+      throw new UnauthorizedError("INVALID_CREDENTIALS");
+    }
+    if (user.isDeactivated() && !user.isStudent()) {
+      throw new ForbiddenError("ACCOUNT_DISABLED");
+    }
+    await this.users.setPasswordHash(user.id, await hashPassword(parsed.data.password));
+    return { ok: true };
   }
 }
