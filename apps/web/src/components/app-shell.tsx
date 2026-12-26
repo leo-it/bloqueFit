@@ -2,6 +2,7 @@
 
 import { useSession } from "@/components/session-provider";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { isCoachRole } from "@/lib/types";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -51,7 +52,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (loading || !me) {
     return (
       <main className="mx-auto flex min-h-screen max-w-lg items-center justify-center p-6">
-        <p>Cargando sesión…</p>
+        <div className="flex flex-col items-center gap-3" role="status" aria-live="polite">
+          <Spinner className="h-8 w-8" />
+          <p className="text-muted">Cargando sesión…</p>
+        </div>
       </main>
     );
   }

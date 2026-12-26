@@ -6,6 +6,7 @@ import { useSession } from "@/components/session-provider";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/lib/api";
 import { withCoachQuery } from "@/lib/coach-selection";
 import { groupExercises } from "@/lib/exercise-groups";
@@ -32,6 +33,7 @@ export default function TrainPage() {
   const [weightKg, setWeightKg] = useState("");
   const [videoUrl, setVideoUrl] = useState("");
   const [message, setMessage] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   async function loadRoutine() {
     if (!token || me?.trialExpired) {
@@ -99,6 +101,7 @@ export default function TrainPage() {
       setMessage("Revisá RPE, peso, notas o el link de video.");
       return;
     }
+    setSaving(true);
     try {
       await api("/exercise-logs", token, {
         method: "POST",
@@ -115,6 +118,8 @@ export default function TrainPage() {
       }
     } catch {
       setMessage("No pudimos guardar el feedback.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -153,7 +158,10 @@ export default function TrainPage() {
             })}
           </div>
         ) : (
-          <p>Cargando rutina…</p>
+          <div className="flex items-center gap-3 text-muted" role="status">
+            <Spinner />
+            <p>Cargando rutina…</p>
+          </div>
         )}
         {dayCompleted ? (
           <Card>
@@ -253,7 +261,7 @@ export default function TrainPage() {
                             onChange={(event) => setVideoUrl(event.target.value)}
                           />
                           {message ? <p role="status">{message}</p> : null}
-                          <Button type="submit" className="w-full">
+                          <Button type="submit" className="w-full" loading={saving}>
                             {done ? "Guardar cambios" : "Completar ejercicio"}
                           </Button>
                         </form>

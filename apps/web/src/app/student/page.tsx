@@ -21,6 +21,7 @@ export default function StudentHomePage() {
   const [weightKg, setWeightKg] = useState("");
   const [profileMessage, setProfileMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!token || !me) {
@@ -58,11 +59,18 @@ export default function StudentHomePage() {
       setProfileMessage("Revisá edad, altura o peso.");
       return;
     }
-    await api("/me/profile", token, {
-      method: "PATCH",
-      body: JSON.stringify(parsed.data),
-    });
-    setProfileMessage("Datos guardados.");
+    setSaving(true);
+    try {
+      await api("/me/profile", token, {
+        method: "PATCH",
+        body: JSON.stringify(parsed.data),
+      });
+      setProfileMessage("Datos guardados.");
+    } catch {
+      setProfileMessage("No pudimos guardar tus datos.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -129,7 +137,7 @@ export default function StudentHomePage() {
                 value={weightKg}
                 onChange={(e) => setWeightKg(e.target.value)}
               />
-              <Button type="submit" className="md:col-span-3">
+              <Button type="submit" className="md:col-span-3" loading={saving}>
                 Guardar datos
               </Button>
             </form>

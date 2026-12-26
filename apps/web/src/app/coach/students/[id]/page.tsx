@@ -62,6 +62,7 @@ export default function CoachStudentPage() {
   const [progress, setProgress] = useState<Progress | null>(null);
   const [logs, setLogs] = useState<Feedback[]>([]);
   const [message, setMessage] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   async function load() {
     if (!token) {
@@ -119,6 +120,7 @@ export default function CoachStudentPage() {
       setMessage("La rutina tiene datos inválidos. Revisá días, series, textos y links.");
       return;
     }
+    setSaving(true);
     try {
       const saved = await api<Routine>(`/students/${params.id}/routine`, token, {
         method: "PUT",
@@ -128,6 +130,8 @@ export default function CoachStudentPage() {
       setMessage("Rutina guardada y alumno notificado.");
     } catch {
       setMessage("No pudimos guardar la rutina.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -434,7 +438,9 @@ export default function CoachStudentPage() {
               </Button>
             ) : null}
             {message ? <p role="status">{message}</p> : null}
-            <Button type="submit">Guardar y avisar al alumno</Button>
+            <Button type="submit" loading={saving}>
+              Guardar y avisar al alumno
+            </Button>
           </form>
         ) : (
           <Card>

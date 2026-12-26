@@ -1,6 +1,7 @@
 "use client";
 
 import { Card } from "@/components/ui/card";
+import { Spinner } from "@/components/ui/spinner";
 import { RoutineHistoryItem } from "@/lib/types";
 import Link from "next/link";
 
@@ -17,7 +18,10 @@ export function RoutineHistoryList({
     <Card>
       <h2 className="text-xl font-bold">Historial de rutinas</h2>
       {loading ? (
-        <p className="mt-3 text-muted">Cargando historial…</p>
+        <p className="mt-3 flex items-center gap-3 text-muted" role="status">
+          <Spinner />
+          Cargando historial…
+        </p>
       ) : items.length === 0 ? (
         <p className="mt-3 text-muted">Todavía no hay rutinas guardadas.</p>
       ) : (

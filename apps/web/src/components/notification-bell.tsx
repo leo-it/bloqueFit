@@ -1,5 +1,6 @@
 "use client";
 
+import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/lib/api";
 import { NotificationItem } from "@/lib/types";
 import { Bell } from "lucide-react";
@@ -17,7 +18,7 @@ export function NotificationBell() {
     if (!token) {
       return;
     }
-    void api<{ count: number }>("/notifications/unread-count", token)
+    void api<{ count: number }>("/notifications/unread-count", token, { silent: true })
       .then((result) => setCount(result.count))
       .catch(() => setCount(0));
   }, [token, pathname]);
@@ -41,9 +42,11 @@ export function NotificationBell() {
 export function NotificationList({
   items,
   onRead,
+  readingId = null,
 }: {
   items: NotificationItem[];
   onRead: (id: string) => void;
+  readingId?: string | null;
 }) {
   if (items.length === 0) {
     return <p className="text-muted">No hay notificaciones para este filtro.</p>;
@@ -59,9 +62,11 @@ export function NotificationList({
           ) : (
             <button
               type="button"
-              className="mt-2 min-h-touch text-sm font-semibold text-info underline"
+              className="mt-2 inline-flex min-h-touch items-center gap-2 text-sm font-semibold text-info underline disabled:opacity-50"
+              disabled={readingId === item.id}
               onClick={() => onRead(item.id)}
             >
+              {readingId === item.id ? <Spinner className="h-4 w-4" /> : null}
               Marcar como leída
             </button>
           )}

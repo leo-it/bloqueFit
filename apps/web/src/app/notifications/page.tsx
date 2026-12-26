@@ -22,6 +22,7 @@ export default function NotificationsPage() {
   const { token } = useSession();
   const [filter, setFilter] = useState("all");
   const [items, setItems] = useState<NotificationItem[]>([]);
+  const [readingId, setReadingId] = useState<string | null>(null);
 
   async function load(nextFilter = filter) {
     if (!token) {
@@ -63,11 +64,15 @@ export default function NotificationsPage() {
         </div>
         <NotificationList
           items={items}
+          readingId={readingId}
           onRead={(id) => {
             if (!token) {
               return;
             }
-            void api(`/notifications/${id}/read`, token, { method: "PATCH" }).then(() => load());
+            setReadingId(id);
+            void api(`/notifications/${id}/read`, token, { method: "PATCH" })
+              .then(() => load())
+              .finally(() => setReadingId(null));
           }}
         />
       </div>

@@ -18,6 +18,7 @@ export default function AdminCoachesPage() {
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<CoachRow | null>(null);
+  const [busy, setBusy] = useState<"invite" | "delete" | null>(null);
 
   async function load() {
     if (!token) {
@@ -44,6 +45,7 @@ export default function AdminCoachesPage() {
       setMessage("Email inválido.");
       return;
     }
+    setBusy("invite");
     try {
       await api("/coaches/invites", token, {
         method: "POST",
@@ -54,6 +56,8 @@ export default function AdminCoachesPage() {
       await load();
     } catch {
       setMessage("No pudimos invitar a ese coach.");
+    } finally {
+      setBusy(null);
     }
   }
 
@@ -61,6 +65,7 @@ export default function AdminCoachesPage() {
     if (!token || !pendingDelete) {
       return;
     }
+    setBusy("delete");
     try {
       await api(`/coaches/${pendingDelete.id}/deactivate`, token, { method: "POST" });
       setPendingDelete(null);
@@ -68,6 +73,8 @@ export default function AdminCoachesPage() {
       await load();
     } catch {
       setMessage("No pudimos eliminar a ese coach.");
+    } finally {
+      setBusy(null);
     }
   }
 
@@ -92,7 +99,7 @@ export default function AdminCoachesPage() {
               value={email}
               onChange={(event) => setEmail(event.target.value)}
             />
-            <Button type="submit" className="self-end">
+            <Button type="submit" className="self-end" loading={busy === "invite"}>
               Invitar coach
             </Button>
           </form>
@@ -146,7 +153,7 @@ export default function AdminCoachesPage() {
               </p>
             ) : null}
             <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="danger" onClick={() => void confirmDelete()}>
+              <Button type="button" variant="danger" loading={busy === "delete"} onClick={() => void confirmDelete()}>
                 Confirmar
               </Button>
               <Button type="button" variant="secondary" onClick={() => setPendingDelete(null)}>

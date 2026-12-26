@@ -35,6 +35,7 @@ export default function LoginPage() {
   const [recovering, setRecovering] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState<"login" | "register" | "google" | "recover" | null>(null);
   const dev = isDevBypass();
 
   useEffect(() => {
@@ -64,6 +65,7 @@ export default function LoginPage() {
     event.preventDefault();
     setError(null);
     setMessage(null);
+    setBusy("login");
     try {
       if (dev) {
         await loginDev(email, password);
@@ -74,6 +76,8 @@ export default function LoginPage() {
       await refresh();
     } catch {
       setError("No pudimos iniciar sesión. Revisá email, contraseña o si la cuenta está dada de baja.");
+    } finally {
+      setBusy(null);
     }
   }
 
@@ -91,6 +95,7 @@ export default function LoginPage() {
         setError("Las contraseñas no coinciden.");
         return;
       }
+      setBusy("recover");
       try {
         await resetPasswordDev(email, password);
         setRecovering(false);
@@ -98,14 +103,19 @@ export default function LoginPage() {
         setMessage("Contraseña actualizada. Ya podés ingresar.");
       } catch {
         setError("No pudimos restablecer la contraseña. Revisá el email.");
+      } finally {
+        setBusy(null);
       }
       return;
     }
+    setBusy("recover");
     try {
       await requestPasswordReset(email);
       setMessage("Si el email está registrado, te mandamos un enlace para elegir una nueva contraseña.");
     } catch {
       setError("No pudimos enviar el mail de recupero. Revisá el email e intentá de nuevo.");
+    } finally {
+      setBusy(null);
     }
   }
 
@@ -162,7 +172,7 @@ export default function LoginPage() {
               </p>
             ) : null}
             {message ? <p role="status">{message}</p> : null}
-            <Button type="submit" className="w-full">
+            <Button type="submit" className="w-full" loading={busy === "recover"}>
               {dev ? "Guardar nueva contraseña" : "Enviar mail de recupero"}
             </Button>
             <Button
@@ -223,7 +233,7 @@ export default function LoginPage() {
                 </p>
               ) : null}
               {message ? <p role="status">{message}</p> : null}
-              <Button type="submit" className="w-full">
+              <Button type="submit" className="w-full" loading={busy === "login"}>
                 Ingresar
               </Button>
             </form>
@@ -245,12 +255,14 @@ export default function LoginPage() {
                 type="button"
                 variant="secondary"
                 className="w-full"
+                loading={busy === "register"}
                 onClick={() => {
                   const parsed = passwordSchema.safeParse(password);
                   if (!parsed.success) {
                     setError(PASSWORD_HINT);
                     return;
                   }
+                  setBusy("register");
                   void (dev ? registerDev(email, password) : registerEmail(email, password))
                     .then(() => {
                       persistRememberChoice();
@@ -258,7 +270,8 @@ export default function LoginPage() {
                     })
                     .catch(() =>
                       setError("No pudimos crear la cuenta. Revisá el email y la contraseña."),
-                    );
+                    )
+                    .finally(() => setBusy(null));
                 }}
               >
                 Crear cuenta
@@ -268,11 +281,14 @@ export default function LoginPage() {
                   type="button"
                   variant="secondary"
                   className="w-full"
-                  onClick={() =>
+                  loading={busy === "google"}
+                  onClick={() => {
+                    setBusy("google");
                     void loginGoogle()
                       .then(() => refresh())
                       .catch(() => setError("No pudimos entrar con Google."))
-                  }
+                      .finally(() => setBusy(null));
+                  }}
                 >
                   Continuar con Google
                 </Button>

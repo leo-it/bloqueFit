@@ -11,6 +11,7 @@ import {
   signOut,
   updatePassword,
 } from "firebase/auth";
+import { trackRequest } from "@/lib/request-status";
 
 const DEV_KEY = "bloquefit.dev.email";
 const REMEMBER_KEY = "bloquefit.remember.credentials";
@@ -78,30 +79,38 @@ export async function getAccessToken(): Promise<string | null> {
   return user.getIdToken();
 }
 
+async function withAuthRequest<T>(work: () => Promise<T>): Promise<T> {
+  return trackRequest(work);
+}
+
 async function postDevAuth(path: string, email: string, password: string): Promise<void> {
-  const response = await fetch(`${API_URL}${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password }),
+  await withAuthRequest(async () => {
+    const response = await fetch(`${API_URL}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+    if (!response.ok) {
+      throw new Error("AUTH_FAILED");
+    }
+    window.localStorage.setItem(DEV_KEY, email.trim().toLowerCase());
   });
-  if (!response.ok) {
-    throw new Error("AUTH_FAILED");
-  }
-  window.localStorage.setItem(DEV_KEY, email.trim().toLowerCase());
 }
 
 async function postJson(path: string, body: unknown, token?: string): Promise<void> {
-  const response = await fetch(`${API_URL}${path}`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: JSON.stringify(body),
+  await withAuthRequest(async () => {
+    const response = await fetch(`${API_URL}${path}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      throw new Error("AUTH_FAILED");
+    }
   });
-  if (!response.ok) {
-    throw new Error("AUTH_FAILED");
-  }
 }
 
 export async function loginDev(email: string, password: string): Promise<void> {
@@ -113,15 +122,15 @@ export async function registerDev(email: string, password: string): Promise<void
 }
 
 export async function loginEmail(email: string, password: string): Promise<void> {
-  await signInWithEmailAndPassword(getAuth(firebaseApp()), email, password);
+  await withAuthRequest(() => signInWithEmailAndPassword(getAuth(firebaseApp()), email, password));
 }
 
 export async function registerEmail(email: string, password: string): Promise<void> {
-  await createUserWithEmailAndPassword(getAuth(firebaseApp()), email, password);
+  await withAuthRequest(() => createUserWithEmailAndPassword(getAuth(firebaseApp()), email, password));
 }
 
 export async function loginGoogle(): Promise<void> {
-  await signInWithPopup(getAuth(firebaseApp()), new GoogleAuthProvider());
+  await withAuthRequest(() => signInWithPopup(getAuth(firebaseApp()), new GoogleAuthProvider()));
 }
 
 export function canChangePassword(): boolean {
@@ -133,9 +142,11 @@ export function canChangePassword(): boolean {
 }
 
 export async function requestPasswordReset(email: string): Promise<void> {
-  await sendPasswordResetEmail(getAuth(firebaseApp()), email.trim().toLowerCase(), {
-    url: window.location.origin,
-  });
+  await withAuthRequest(() =>
+    sendPasswordResetEmail(getAuth(firebaseApp()), email.trim().toLowerCase(), {
+      url: window.location.origin,
+    }),
+  );
 }
 
 export async function resetPasswordDev(email: string, password: string): Promise<void> {
@@ -159,8 +170,10 @@ export async function changePassword(
     throw new Error("AUTH_FAILED");
   }
   const credential = EmailAuthProvider.credential(user.email, currentPassword);
-  await reauthenticateWithCredential(user, credential);
-  await updatePassword(user, newPassword);
+  await withAuthRequest(async () => {
+    await reauthenticateWithCredential(user, credential);
+    await updatePassword(user, newPassword);
+  });
 }
 
 export async function logout(): Promise<void> {

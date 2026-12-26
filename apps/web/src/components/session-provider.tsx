@@ -2,6 +2,7 @@
 
 import { api } from "@/lib/api";
 import { getAccessToken, logout } from "@/lib/auth";
+import { trackRequest } from "@/lib/request-status";
 import { readSelectedCoachId, writeSelectedCoachId } from "@/lib/coach-selection";
 import { Me } from "@/lib/types";
 import { useRouter } from "next/navigation";
@@ -46,21 +47,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [selectedCoachId, setSelectedCoachIdState] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
-    const nextToken = await getAccessToken();
-    if (!nextToken) {
-      setMe(null);
-      setToken(null);
-      setSelectedCoachIdState(null);
+    await trackRequest(async () => {
+      const nextToken = await getAccessToken();
+      if (!nextToken) {
+        setMe(null);
+        setToken(null);
+        setSelectedCoachIdState(null);
+        setLoading(false);
+        return;
+      }
+      const profile = await api<Me>("/auth/sync", nextToken, { method: "POST", silent: true });
+      const nextCoachId = resolveCoachId(profile);
+      writeSelectedCoachId(nextCoachId);
+      setToken(nextToken);
+      setMe(profile);
+      setSelectedCoachIdState(nextCoachId);
       setLoading(false);
-      return;
-    }
-    const profile = await api<Me>("/auth/sync", nextToken, { method: "POST" });
-    const nextCoachId = resolveCoachId(profile);
-    writeSelectedCoachId(nextCoachId);
-    setToken(nextToken);
-    setMe(profile);
-    setSelectedCoachIdState(nextCoachId);
-    setLoading(false);
+    });
   }, []);
 
   useEffect(() => {

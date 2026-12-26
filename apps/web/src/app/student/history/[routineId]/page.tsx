@@ -2,6 +2,7 @@
 
 import { AppShell } from "@/components/app-shell";
 import { RoutineDetail } from "@/components/routine-detail";
+import { Spinner } from "@/components/ui/spinner";
 import { useSession } from "@/components/session-provider";
 import { api } from "@/lib/api";
 import { Feedback, Routine } from "@/lib/types";
@@ -43,7 +44,10 @@ export default function StudentRoutineHistoryDetailPage() {
         {routine ? (
           <RoutineDetail routine={routine} logs={logs} focusDate={focusDate} />
         ) : (
-          <p>Cargando rutina…</p>
+          <p className="flex items-center gap-3 text-muted" role="status">
+            <Spinner />
+            Cargando rutina…
+          </p>
         )}
       </div>
     </AppShell>

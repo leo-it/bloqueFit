@@ -3,6 +3,7 @@
 import { AppShell } from "@/components/app-shell";
 import { CoachStudentNav } from "@/components/coach-student-nav";
 import { RoutineDetail } from "@/components/routine-detail";
+import { Spinner } from "@/components/ui/spinner";
 import { useSession } from "@/components/session-provider";
 import { api } from "@/lib/api";
 import { Feedback, Routine } from "@/lib/types";
@@ -40,7 +41,14 @@ export default function CoachRoutineHistoryDetailPage() {
           Volver al historial
         </Link>
         {error ? <p role="alert">{error}</p> : null}
-        {routine ? <RoutineDetail routine={routine} logs={logs} /> : <p>Cargando rutina…</p>}
+        {routine ? (
+          <RoutineDetail routine={routine} logs={logs} />
+        ) : (
+          <p className="flex items-center gap-3 text-muted" role="status">
+            <Spinner />
+            Cargando rutina…
+          </p>
+        )}
       </div>
     </AppShell>
   );

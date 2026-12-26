@@ -27,6 +27,7 @@ export default function CoachHomePage() {
   const [displayName, setDisplayName] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [busyKey, setBusyKey] = useState<string | null>(null);
 
   async function load() {
     if (!token) {
@@ -54,6 +55,7 @@ export default function CoachHomePage() {
       setMessage("Email o nombre inválido.");
       return;
     }
+    setBusyKey("create");
     try {
       await api("/students", token, {
         method: "POST",
@@ -69,6 +71,8 @@ export default function CoachHomePage() {
         return;
       }
       setMessage("No pudimos dar de alta al alumno.");
+    } finally {
+      setBusyKey(null);
     }
   }
 
@@ -82,19 +86,29 @@ export default function CoachHomePage() {
         : student.paymentStatus === "PENDING"
           ? "OVERDUE"
           : "PAID";
-    await api(`/payments/${student.paymentId}`, token, {
-      method: "PATCH",
-      body: JSON.stringify({ status: next }),
-    });
-    await load();
+    setBusyKey(`payment-${student.id}`);
+    try {
+      await api(`/payments/${student.paymentId}`, token, {
+        method: "PATCH",
+        body: JSON.stringify({ status: next }),
+      });
+      await load();
+    } finally {
+      setBusyKey(null);
+    }
   }
 
   async function changeRoutine(studentId: string) {
     if (!token) {
       return;
     }
-    await api(`/students/${studentId}/routines/current`, token, { method: "POST" });
-    router.push(`/coach/students/${studentId}`);
+    setBusyKey(`routine-${studentId}`);
+    try {
+      await api(`/students/${studentId}/routines/current`, token, { method: "POST" });
+      router.push(`/coach/students/${studentId}`);
+    } finally {
+      setBusyKey(null);
+    }
   }
 
   async function sendMessage(studentId: string) {
@@ -106,23 +120,33 @@ export default function CoachHomePage() {
       setMessage("Escribí un mensaje antes de enviarlo.");
       return;
     }
-    await api(`/students/${studentId}/messages`, token, {
-      method: "POST",
-      body: JSON.stringify({ body }),
-    });
-    setDrafts((current) => ({ ...current, [studentId]: "" }));
-    setMessage("Mensaje enviado.");
+    setBusyKey(`message-${studentId}`);
+    try {
+      await api(`/students/${studentId}/messages`, token, {
+        method: "POST",
+        body: JSON.stringify({ body }),
+      });
+      setDrafts((current) => ({ ...current, [studentId]: "" }));
+      setMessage("Mensaje enviado.");
+    } finally {
+      setBusyKey(null);
+    }
   }
 
   async function setAccess(student: StudentSummary, active: boolean) {
     if (!token) {
       return;
     }
-    await api(`/students/${student.id}/access`, token, {
-      method: "PATCH",
-      body: JSON.stringify({ active }),
-    });
-    await load();
+    setBusyKey(`access-${student.id}`);
+    try {
+      await api(`/students/${student.id}/access`, token, {
+        method: "PATCH",
+        body: JSON.stringify({ active }),
+      });
+      await load();
+    } finally {
+      setBusyKey(null);
+    }
   }
 
   return (
@@ -139,7 +163,7 @@ export default function CoachHomePage() {
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
               />
-              <Button type="submit" className="self-end">
+              <Button type="submit" className="self-end" loading={busyKey === "create"}>
                 Dar de alta
               </Button>
             </form>
@@ -163,21 +187,40 @@ export default function CoachHomePage() {
                       <span className="rounded-full border border-line px-3 py-1 text-sm">
                         {STATUS_LABEL[student.paymentStatus]} · {student.period}
                       </span>
-                      <Button type="button" variant="secondary" onClick={() => void cyclePayment(student)}>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        loading={busyKey === `payment-${student.id}`}
+                        onClick={() => void cyclePayment(student)}
+                      >
                         Cambiar pago
                       </Button>
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <Button type="button" onClick={() => void changeRoutine(student.id)}>
+                    <Button
+                      type="button"
+                      loading={busyKey === `routine-${student.id}`}
+                      onClick={() => void changeRoutine(student.id)}
+                    >
                       Cambiar rutina
                     </Button>
                     {student.deactivated ? (
-                      <Button type="button" variant="secondary" onClick={() => void setAccess(student, true)}>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        loading={busyKey === `access-${student.id}`}
+                        onClick={() => void setAccess(student, true)}
+                      >
                         Dar de alta
                       </Button>
                     ) : (
-                      <Button type="button" variant="danger" onClick={() => void setAccess(student, false)}>
+                      <Button
+                        type="button"
+                        variant="danger"
+                        loading={busyKey === `access-${student.id}`}
+                        onClick={() => void setAccess(student, false)}
+                      >
                         Dar de baja
                       </Button>
                     )}
@@ -198,6 +241,7 @@ export default function CoachHomePage() {
                       type="button"
                       variant="secondary"
                       className="self-end"
+                      loading={busyKey === `message-${student.id}`}
                       onClick={() => void sendMessage(student.id)}
                     >
                       Enviar notificación

@@ -17,6 +17,7 @@ export default function ChangePasswordPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const allowed = canChangePassword();
 
   async function onSubmit(event: FormEvent) {
@@ -32,6 +33,7 @@ export default function ChangePasswordPage() {
       setError("Las contraseñas no coinciden.");
       return;
     }
+    setSaving(true);
     try {
       await changePassword(currentPassword, newPassword);
       const remembered = loadRememberedCredentials();
@@ -44,6 +46,8 @@ export default function ChangePasswordPage() {
       setMessage("Contraseña actualizada.");
     } catch {
       setError("No pudimos cambiar la contraseña. Revisá la actual y la nueva.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -91,7 +95,7 @@ export default function ChangePasswordPage() {
                 </p>
               ) : null}
               {message ? <p role="status">{message}</p> : null}
-              <Button type="submit" className="w-full">
+              <Button type="submit" className="w-full" loading={saving}>
                 Guardar contraseña
               </Button>
             </form>
