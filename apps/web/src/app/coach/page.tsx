@@ -5,7 +5,7 @@ import { useSession } from "@/components/session-provider";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { Feedback, StudentSummary } from "@/lib/types";
 import { createStudentSchema } from "@bloquefit/shared";
 import Link from "next/link";
@@ -54,13 +54,22 @@ export default function CoachHomePage() {
       setMessage("Email o nombre inválido.");
       return;
     }
-    await api("/students", token, {
-      method: "POST",
-      body: JSON.stringify(parsed.data),
-    });
-    setEmail("");
-    setDisplayName("");
-    await load();
+    try {
+      await api("/students", token, {
+        method: "POST",
+        body: JSON.stringify(parsed.data),
+      });
+      setEmail("");
+      setDisplayName("");
+      setMessage(null);
+      await load();
+    } catch (error) {
+      if (error instanceof ApiError && error.message === "EMAIL_IS_COACH") {
+        setMessage("Ese email pertenece a un coach.");
+        return;
+      }
+      setMessage("No pudimos dar de alta al alumno.");
+    }
   }
 
   async function cyclePayment(student: StudentSummary) {

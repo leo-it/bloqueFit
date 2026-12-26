@@ -5,6 +5,7 @@ import { CLOCK } from "./application/ports/clock";
 import { AUTH_PROVIDER } from "./application/ports/auth-provider";
 import {
   COACH_INVITE_REPOSITORY,
+  COACH_STUDENT_REPOSITORY,
   INVITE_REPOSITORY,
   LOG_REPOSITORY,
   NOTIFICATION_REPOSITORY,
@@ -54,6 +55,7 @@ import { PrismaNotificationRepository } from "./infrastructure/prisma/prisma-not
 import { PrismaPaymentRepository } from "./infrastructure/prisma/prisma-payment.repository";
 import { PrismaRoutineRepository } from "./infrastructure/prisma/prisma-routine.repository";
 import { PrismaCoachInviteRepository } from "./infrastructure/prisma/prisma-coach-invite.repository";
+import { PrismaCoachStudentRepository } from "./infrastructure/prisma/prisma-coach-student.repository";
 import { PrismaStudentInviteRepository } from "./infrastructure/prisma/prisma-invite.repository";
 import { PrismaUnitOfWork } from "./infrastructure/prisma/prisma-unit-of-work";
 import { PrismaUserRepository } from "./infrastructure/prisma/prisma-user.repository";
@@ -121,6 +123,11 @@ import { RolesGuard } from "./presentation/guards/roles.guard";
       inject: [PrismaService],
     },
     {
+      provide: COACH_STUDENT_REPOSITORY,
+      useFactory: (prisma: PrismaService) => new PrismaCoachStudentRepository(prisma),
+      inject: [PrismaService],
+    },
+    {
       provide: ROUTINE_REPOSITORY,
       useFactory: (prisma: PrismaService) => new PrismaRoutineRepository(prisma),
       inject: [PrismaService],
@@ -152,8 +159,8 @@ import { RolesGuard } from "./presentation/guards/roles.guard";
     },
     {
       provide: GetMeUseCase,
-      useFactory: (clock) => new GetMeUseCase(clock),
-      inject: [CLOCK],
+      useFactory: (clock, memberships) => new GetMeUseCase(clock, memberships),
+      inject: [CLOCK, COACH_STUDENT_REPOSITORY],
     },
     {
       provide: DevLoginUseCase,
@@ -182,28 +189,32 @@ import { RolesGuard } from "./presentation/guards/roles.guard";
     },
     {
       provide: SetStudentAccessUseCase,
-      useFactory: (users, clock) => new SetStudentAccessUseCase(users, clock),
-      inject: [USER_REPOSITORY, CLOCK],
+      useFactory: (users, memberships, clock) =>
+        new SetStudentAccessUseCase(users, memberships, clock),
+      inject: [USER_REPOSITORY, COACH_STUDENT_REPOSITORY, CLOCK],
     },
     {
       provide: SendCoachMessageUseCase,
-      useFactory: (users, uow) => new SendCoachMessageUseCase(users, uow),
-      inject: [USER_REPOSITORY, UNIT_OF_WORK],
+      useFactory: (users, memberships, uow) => new SendCoachMessageUseCase(users, memberships, uow),
+      inject: [USER_REPOSITORY, COACH_STUDENT_REPOSITORY, UNIT_OF_WORK],
     },
     {
       provide: StartNewRoutineUseCase,
-      useFactory: (users, routines, clock) => new StartNewRoutineUseCase(users, routines, clock),
-      inject: [USER_REPOSITORY, ROUTINE_REPOSITORY, CLOCK],
+      useFactory: (users, memberships, routines, clock) =>
+        new StartNewRoutineUseCase(users, memberships, routines, clock),
+      inject: [USER_REPOSITORY, COACH_STUDENT_REPOSITORY, ROUTINE_REPOSITORY, CLOCK],
     },
     {
       provide: ListRoutineHistoryUseCase,
-      useFactory: (users, routines) => new ListRoutineHistoryUseCase(users, routines),
-      inject: [USER_REPOSITORY, ROUTINE_REPOSITORY],
+      useFactory: (users, memberships, routines) =>
+        new ListRoutineHistoryUseCase(users, memberships, routines),
+      inject: [USER_REPOSITORY, COACH_STUDENT_REPOSITORY, ROUTINE_REPOSITORY],
     },
     {
       provide: GetRoutineByIdUseCase,
-      useFactory: (users, routines) => new GetRoutineByIdUseCase(users, routines),
-      inject: [USER_REPOSITORY, ROUTINE_REPOSITORY],
+      useFactory: (users, memberships, routines) =>
+        new GetRoutineByIdUseCase(users, memberships, routines),
+      inject: [USER_REPOSITORY, COACH_STUDENT_REPOSITORY, ROUTINE_REPOSITORY],
     },
     {
       provide: CreateStudentUseCase,
@@ -212,24 +223,25 @@ import { RolesGuard } from "./presentation/guards/roles.guard";
     },
     {
       provide: ListStudentsUseCase,
-      useFactory: (users, payments, clock) => new ListStudentsUseCase(users, payments, clock),
-      inject: [USER_REPOSITORY, PAYMENT_REPOSITORY, CLOCK],
+      useFactory: (users, memberships, payments, clock) =>
+        new ListStudentsUseCase(users, memberships, payments, clock),
+      inject: [USER_REPOSITORY, COACH_STUDENT_REPOSITORY, PAYMENT_REPOSITORY, CLOCK],
     },
     {
       provide: GetStudentUseCase,
-      useFactory: (users) => new GetStudentUseCase(users),
-      inject: [USER_REPOSITORY],
+      useFactory: (users, memberships) => new GetStudentUseCase(users, memberships),
+      inject: [USER_REPOSITORY, COACH_STUDENT_REPOSITORY],
     },
     {
       provide: GetRoutineUseCase,
-      useFactory: (users, routines, logs, clock) =>
-        new GetRoutineUseCase(users, routines, logs, clock),
-      inject: [USER_REPOSITORY, ROUTINE_REPOSITORY, LOG_REPOSITORY, CLOCK],
+      useFactory: (users, routines, logs, memberships, clock) =>
+        new GetRoutineUseCase(users, routines, logs, memberships, clock),
+      inject: [USER_REPOSITORY, ROUTINE_REPOSITORY, LOG_REPOSITORY, COACH_STUDENT_REPOSITORY, CLOCK],
     },
     {
       provide: UpsertRoutineUseCase,
-      useFactory: (users, uow) => new UpsertRoutineUseCase(users, uow),
-      inject: [USER_REPOSITORY, UNIT_OF_WORK],
+      useFactory: (users, memberships, uow) => new UpsertRoutineUseCase(users, memberships, uow),
+      inject: [USER_REPOSITORY, COACH_STUDENT_REPOSITORY, UNIT_OF_WORK],
     },
     {
       provide: SaveExerciseLogUseCase,
@@ -238,23 +250,26 @@ import { RolesGuard } from "./presentation/guards/roles.guard";
     },
     {
       provide: ListFeedbacksUseCase,
-      useFactory: (logs, users) => new ListFeedbacksUseCase(logs, users),
-      inject: [LOG_REPOSITORY, USER_REPOSITORY],
+      useFactory: (logs, users, memberships) => new ListFeedbacksUseCase(logs, users, memberships),
+      inject: [LOG_REPOSITORY, USER_REPOSITORY, COACH_STUDENT_REPOSITORY],
     },
     {
       provide: ListRoutineLogsUseCase,
-      useFactory: (logs, users, routines) => new ListRoutineLogsUseCase(logs, users, routines),
-      inject: [LOG_REPOSITORY, USER_REPOSITORY, ROUTINE_REPOSITORY],
+      useFactory: (logs, users, memberships, routines) =>
+        new ListRoutineLogsUseCase(logs, users, memberships, routines),
+      inject: [LOG_REPOSITORY, USER_REPOSITORY, COACH_STUDENT_REPOSITORY, ROUTINE_REPOSITORY],
     },
     {
       provide: ListPaymentsUseCase,
-      useFactory: (payments, users) => new ListPaymentsUseCase(payments, users),
-      inject: [PAYMENT_REPOSITORY, USER_REPOSITORY],
+      useFactory: (payments, users, memberships) =>
+        new ListPaymentsUseCase(payments, users, memberships),
+      inject: [PAYMENT_REPOSITORY, USER_REPOSITORY, COACH_STUDENT_REPOSITORY],
     },
     {
       provide: UpdatePaymentUseCase,
-      useFactory: (users, payments, uow) => new UpdatePaymentUseCase(users, payments, uow),
-      inject: [USER_REPOSITORY, PAYMENT_REPOSITORY, UNIT_OF_WORK],
+      useFactory: (users, memberships, payments, uow) =>
+        new UpdatePaymentUseCase(users, memberships, payments, uow),
+      inject: [USER_REPOSITORY, COACH_STUDENT_REPOSITORY, PAYMENT_REPOSITORY, UNIT_OF_WORK],
     },
     {
       provide: ListNotificationsUseCase,
@@ -273,9 +288,9 @@ import { RolesGuard } from "./presentation/guards/roles.guard";
     },
     {
       provide: GetProgressUseCase,
-      useFactory: (users, logs, routines, clock) =>
-        new GetProgressUseCase(users, logs, routines, clock),
-      inject: [USER_REPOSITORY, LOG_REPOSITORY, ROUTINE_REPOSITORY, CLOCK],
+      useFactory: (users, logs, routines, memberships, clock) =>
+        new GetProgressUseCase(users, logs, routines, memberships, clock),
+      inject: [USER_REPOSITORY, LOG_REPOSITORY, ROUTINE_REPOSITORY, COACH_STUDENT_REPOSITORY, CLOCK],
     },
     { provide: APP_FILTER, useClass: HttpExceptionFilter },
     { provide: APP_GUARD, useClass: ThrottlerGuard },

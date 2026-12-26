@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { api, ApiError } from "@/lib/api";
+import { withCoachQuery } from "@/lib/coach-selection";
 import { groupExercises } from "@/lib/exercise-groups";
 import { Exercise, Routine } from "@/lib/types";
 import { weekdayLabel } from "@/lib/weekdays";
@@ -22,7 +23,7 @@ function restLabelFor(exercise: Exercise): string {
 }
 
 export default function TrainPage() {
-  const { me, token } = useSession();
+  const { me, token, selectedCoachId } = useSession();
   const [routine, setRoutine] = useState<Routine | null>(null);
   const [dayIndex, setDayIndex] = useState(0);
   const [openExerciseId, setOpenExerciseId] = useState<string | null>(null);
@@ -36,13 +37,18 @@ export default function TrainPage() {
     if (!token || me?.trialExpired) {
       return;
     }
-    const next = await api<Routine>("/me/routine", token);
-    setRoutine(next);
+    try {
+      const next = await api<Routine>(withCoachQuery("/me/routine", selectedCoachId), token);
+      setRoutine(next);
+    } catch {
+      setRoutine(null);
+      setMessage("Todavía no hay una rutina para este coach.");
+    }
   }
 
   useEffect(() => {
     void loadRoutine();
-  }, [token, me]);
+  }, [token, me, selectedCoachId]);
 
   const days = useMemo(
     () => [...(routine?.days ?? [])].sort((left, right) => left.weekday - right.weekday),

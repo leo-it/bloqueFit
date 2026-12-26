@@ -1,8 +1,10 @@
 import { devCredentialsSchema, devRegisterSchema } from "@bloquefit/shared";
 import { User } from "../../domain/entities/user";
 import { Role } from "../../domain/enums/role";
+import { PaymentStatus } from "../../domain/enums/payment-status";
 import { ForbiddenError, UnauthorizedError, ValidationError } from "../../domain/errors/domain-error";
 import { UserRepository } from "../../domain/repositories/user-repository";
+import { BillingPeriod } from "../../domain/value-objects/billing-period";
 import { hashPassword, verifyPassword } from "../password";
 import { Clock } from "../ports/clock";
 import { UnitOfWork } from "../ports/unit-of-work";
@@ -23,7 +25,7 @@ export class DevLoginUseCase {
     if (!user || !hash || !(await verifyPassword(parsed.data.password, hash))) {
       throw new UnauthorizedError("INVALID_CREDENTIALS");
     }
-    if (user.isDeactivated()) {
+    if (user.isDeactivated() && !user.isStudent()) {
       throw new ForbiddenError("ACCOUNT_DISABLED");
     }
     return { token: `dev:${email}` };
@@ -48,7 +50,7 @@ export class DevRegisterUseCase {
     await this.unitOfWork.run(async (ctx) => {
       const existing = await ctx.users.findByEmail(email);
       if (existing) {
-        if (existing.isDeactivated()) {
+        if (existing.isDeactivated() && !existing.isStudent()) {
           throw new ForbiddenError("ACCOUNT_DISABLED");
         }
         await ctx.users.setPasswordHash(existing.id, passwordHash);
@@ -64,14 +66,13 @@ export class DevRegisterUseCase {
       }
       const isAdmin = this.adminEmails.includes(email);
       const coachInvite = await ctx.coachInvites.findPendingByEmail(email);
-      const studentInvite = await ctx.invites.findPendingByEmail(email);
+      const studentInvites = await ctx.invites.listPendingByEmail(email);
       if (isAdmin) {
         await ctx.users.create({
           externalId: `dev-${email}`,
           email,
           displayName: email.split("@")[0] ?? "Admin",
           role: Role.ADMIN,
-          coachId: null,
           trialEndsAt: null,
           passwordHash,
         });
@@ -83,24 +84,27 @@ export class DevRegisterUseCase {
           email,
           displayName: email.split("@")[0] ?? "Coach",
           role: Role.COACH,
-          coachId: null,
           trialEndsAt: null,
           passwordHash,
         });
         await ctx.coachInvites.consume(coachInvite.id, now);
         return;
       }
-      if (studentInvite) {
-        await ctx.users.create({
+      if (studentInvites.length > 0) {
+        const student = await ctx.users.create({
           externalId: `dev-${email}`,
           email,
           displayName: email.split("@")[0] ?? "Alumno",
           role: Role.STUDENT,
-          coachId: studentInvite.coachId,
           trialEndsAt: null,
           passwordHash,
         });
-        await ctx.invites.consume(studentInvite.id, now);
+        const period = BillingPeriod.fromDate(now).value;
+        for (const invite of studentInvites) {
+          await ctx.memberships.create(invite.coachId, student.id);
+          await ctx.payments.upsert(student.id, invite.coachId, period, PaymentStatus.PENDING);
+          await ctx.invites.consume(invite.id, now);
+        }
         return;
       }
       await ctx.users.create({
@@ -108,7 +112,6 @@ export class DevRegisterUseCase {
         email,
         displayName: email.split("@")[0] ?? "Usuario",
         role: Role.STUDENT,
-        coachId: null,
         trialEndsAt: new Date(now.getTime() + TRIAL_DAYS * 24 * 60 * 60 * 1000),
         passwordHash,
       });

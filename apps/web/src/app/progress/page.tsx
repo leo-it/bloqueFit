@@ -4,6 +4,7 @@ import { AppShell } from "@/components/app-shell";
 import { useSession } from "@/components/session-provider";
 import { Card } from "@/components/ui/card";
 import { api } from "@/lib/api";
+import { withCoachQuery } from "@/lib/coach-selection";
 import { Feedback, Progress, RoutineHistoryItem } from "@/lib/types";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -41,7 +42,7 @@ function routineIdForDate(
 }
 
 export default function ProgressPage() {
-  const { me, token } = useSession();
+  const { me, token, selectedCoachId } = useSession();
   const router = useRouter();
   const [progress, setProgress] = useState<Progress | null>(null);
   const [history, setHistory] = useState<RoutineHistoryItem[]>([]);
@@ -52,15 +53,15 @@ export default function ProgressPage() {
       return;
     }
     void Promise.all([
-      api<Progress>("/progress/me", token),
-      api<RoutineHistoryItem[]>("/me/routines", token),
-      api<Feedback[]>(`/students/${me.id}/logs`, token),
+      api<Progress>(withCoachQuery("/progress/me", selectedCoachId), token),
+      api<RoutineHistoryItem[]>(withCoachQuery("/me/routines", selectedCoachId), token),
+      api<Feedback[]>(withCoachQuery(`/students/${me.id}/logs`, selectedCoachId), token),
     ]).then(([nextProgress, nextHistory, nextLogs]) => {
       setProgress(nextProgress);
       setHistory(nextHistory);
       setLogs(nextLogs);
     });
-  }, [token, me]);
+  }, [token, me, selectedCoachId]);
 
   const monthDays = useMemo(() => {
     const now = new Date();

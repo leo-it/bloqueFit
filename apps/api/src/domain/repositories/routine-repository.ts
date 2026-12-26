@@ -28,10 +28,10 @@ export type UpsertRoutineInput = {
 };
 
 export interface RoutineRepository {
-  findByStudentId(studentId: string): Promise<RoutineProps | null>;
+  findCurrent(studentId: string, coachId: string): Promise<RoutineProps | null>;
   findById(id: string): Promise<RoutineProps | null>;
-  listByStudentId(studentId: string): Promise<RoutineProps[]>;
-  archiveCurrent(studentId: string, archivedAt: Date): Promise<void>;
+  listByStudentAndCoach(studentId: string, coachId: string): Promise<RoutineProps[]>;
+  archiveCurrent(studentId: string, coachId: string, archivedAt: Date): Promise<void>;
   createCurrent(input: {
     studentId: string;
     coachId: string;

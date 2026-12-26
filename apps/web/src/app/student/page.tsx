@@ -6,13 +6,14 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
+import { withCoachQuery } from "@/lib/coach-selection";
 import { Progress, Routine } from "@/lib/types";
 import { profileSchema } from "@bloquefit/shared";
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 
 export default function StudentHomePage() {
-  const { me, token } = useSession();
+  const { me, token, selectedCoachId } = useSession();
   const [progress, setProgress] = useState<Progress | null>(null);
   const [routine, setRoutine] = useState<Routine | null>(null);
   const [age, setAge] = useState("");
@@ -32,15 +33,15 @@ export default function StudentHomePage() {
     setHeightCm(me.heightCm?.toString() ?? "");
     setWeightKg(me.weightKg?.toString() ?? "");
     void Promise.all([
-      api<Progress>("/progress/me", token),
-      api<Routine>("/me/routine", token),
+      api<Progress>(withCoachQuery("/progress/me", selectedCoachId), token),
+      api<Routine>(withCoachQuery("/me/routine", selectedCoachId), token),
     ])
       .then(([nextProgress, nextRoutine]) => {
         setProgress(nextProgress);
         setRoutine(nextRoutine);
       })
       .catch(() => setError("No pudimos cargar tu inicio."));
-  }, [token, me]);
+  }, [token, me, selectedCoachId]);
 
   async function saveProfile(event: FormEvent) {
     event.preventDefault();
@@ -73,10 +74,17 @@ export default function StudentHomePage() {
             Para seguir entrenando, pedile a un coach que te dé de alta con este email.
           </p>
         </Card>
+      ) : me?.hasCoachLink && me.coaches.length === 0 ? (
+        <Card>
+          <h1 className="text-2xl font-bold">Sin coach activo</h1>
+          <p className="mt-2 text-muted">
+            Tus coaches te dieron de baja. Cuando alguno te reactive, vas a poder entrenar de nuevo.
+          </p>
+        </Card>
       ) : (
         <div className="space-y-4">
           <h1 className="text-3xl font-bold">Hola, {me?.displayName}</h1>
-          {me?.coachId === null ? (
+          {!me?.hasCoachLink ? (
             <p className="rounded-xl border border-warn/40 bg-raised p-3 text-warn">
               Estás en modo prueba. Un coach puede vincularte cuando quiera.
             </p>

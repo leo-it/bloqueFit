@@ -28,7 +28,6 @@ export class SaveExerciseLogUseCase {
 
   async execute(actor: User, raw: unknown) {
     const now = this.clock.now();
-    assertActiveStudentAccess(actor, now);
     const parsed = saveExerciseLogSchema.safeParse(raw);
     if (!parsed.success) {
       throw new ValidationError("LOG_INVALID");
@@ -38,13 +37,19 @@ export class SaveExerciseLogUseCase {
       typeof parsed.data.videoUrl === "string" ? parsed.data.videoUrl : null,
     );
     return this.unitOfWork.run(async (ctx) => {
+      const links = await ctx.memberships.listByStudent(actor.id);
+      assertActiveStudentAccess(actor, now, links.length > 0);
       const found = await ctx.routines.findExerciseById(parsed.data.exerciseItemId);
       if (!found) {
         throw new NotFoundError("EXERCISE_NOT_FOUND");
       }
       const ownsAssignedRoutine =
-        found.routine.studentId === actor.id && actor.coachId !== null;
-      const ownsTemplate = actor.coachId === null && found.routine.isTemplate;
+        found.routine.studentId === actor.id &&
+        found.routine.coachId !== null &&
+        links.some(
+          (link) => link.coachId === found.routine.coachId && link.deactivatedAt === null,
+        );
+      const ownsTemplate = links.length === 0 && found.routine.isTemplate;
       if (!ownsAssignedRoutine && !ownsTemplate) {
         throw new ForbiddenError("OWNERSHIP_DENIED");
       }
@@ -62,9 +67,9 @@ export class SaveExerciseLogUseCase {
         embedUrl: video?.embedUrl ?? null,
         completedAt: now,
       });
-      if (actor.coachId) {
+      if (found.routine.coachId) {
         await ctx.notifications.create({
-          userId: actor.coachId,
+          userId: found.routine.coachId,
           type: NotificationType.FEEDBACK_SENT,
           title: "Nuevo feedback",
           body: `${actor.props.displayName} registró RPE ${rpe.value} en ${found.exercise.name}.`,

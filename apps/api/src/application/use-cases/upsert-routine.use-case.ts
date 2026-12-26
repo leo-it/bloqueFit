@@ -2,6 +2,7 @@ import { upsertRoutineSchema } from "@bloquefit/shared";
 import { User } from "../../domain/entities/user";
 import { NotificationType } from "../../domain/enums/notification-type";
 import { ValidationError } from "../../domain/errors/domain-error";
+import { CoachStudentRepository } from "../../domain/repositories/coach-student-repository";
 import { UserRepository } from "../../domain/repositories/user-repository";
 import { VideoUrl } from "../../domain/value-objects/video-url";
 import { assertCoachOwnsStudent } from "../ownership";
@@ -10,18 +11,23 @@ import { UnitOfWork } from "../ports/unit-of-work";
 export class UpsertRoutineUseCase {
   constructor(
     private readonly users: UserRepository,
+    private readonly memberships: CoachStudentRepository,
     private readonly unitOfWork: UnitOfWork,
   ) {}
 
   async execute(coach: User, studentId: string, raw: unknown) {
-    const student = assertCoachOwnsStudent(coach, await this.users.findById(studentId));
+    const student = await assertCoachOwnsStudent(
+      coach,
+      await this.users.findById(studentId),
+      this.memberships,
+    );
     const parsed = upsertRoutineSchema.safeParse(raw);
     if (!parsed.success) {
       throw new ValidationError("ROUTINE_INVALID");
     }
     const input = parsed.data;
     return this.unitOfWork.run(async (ctx) => {
-      const previous = await ctx.routines.findByStudentId(student.id);
+      const previous = await ctx.routines.findCurrent(student.id, coach.id);
       const previousVideos = new Set(
         previous?.days.flatMap((day) =>
           day.exercises.map((exercise) => exercise.videoUrl).filter(Boolean),

@@ -6,7 +6,6 @@ export type UserProps = {
   email: string;
   displayName: string;
   role: Role;
-  coachId: string | null;
   trialEndsAt: Date | null;
   age: number | null;
   heightCm: number | null;
@@ -29,10 +28,6 @@ export class User {
     return this.props.role;
   }
 
-  get coachId(): string | null {
-    return this.props.coachId;
-  }
-
   isAdmin(): boolean {
     return this.props.role === Role.ADMIN;
   }
@@ -45,19 +40,19 @@ export class User {
     return this.props.role === Role.STUDENT;
   }
 
-  isTrial(now: Date): boolean {
+  isTrial(now: Date, hasCoachLink: boolean): boolean {
     return (
       this.isStudent() &&
-      this.props.coachId === null &&
+      !hasCoachLink &&
       this.props.trialEndsAt !== null &&
       this.props.trialEndsAt.getTime() > now.getTime()
     );
   }
 
-  isTrialExpired(now: Date): boolean {
+  isTrialExpired(now: Date, hasCoachLink: boolean): boolean {
     return (
       this.isStudent() &&
-      this.props.coachId === null &&
+      !hasCoachLink &&
       this.props.trialEndsAt !== null &&
       this.props.trialEndsAt.getTime() <= now.getTime()
     );

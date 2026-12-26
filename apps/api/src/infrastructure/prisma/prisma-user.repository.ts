@@ -29,14 +29,6 @@ export class PrismaUserRepository implements UserRepository {
     return rows.map(toDomainUser);
   }
 
-  async listStudentsByCoach(coachId: string): Promise<User[]> {
-    const rows = await this.prisma.user.findMany({
-      where: { coachId, role: "STUDENT" },
-      orderBy: { displayName: "asc" },
-    });
-    return rows.map(toDomainUser);
-  }
-
   async create(input: CreateUserInput): Promise<User> {
     const row = await this.prisma.user.create({
       data: {
@@ -44,7 +36,6 @@ export class PrismaUserRepository implements UserRepository {
         email: input.email,
         displayName: input.displayName,
         role: toPrismaRole(input.role),
-        coachId: input.coachId,
         trialEndsAt: input.trialEndsAt,
         passwordHash: input.passwordHash ?? null,
       },
@@ -60,7 +51,6 @@ export class PrismaUserRepository implements UserRepository {
         email: user.email,
         displayName: user.props.displayName,
         role: toPrismaRole(user.role),
-        coachId: user.coachId,
         trialEndsAt: user.props.trialEndsAt,
         age: user.props.age,
         heightCm: user.props.heightCm,

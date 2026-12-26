@@ -27,7 +27,7 @@ export class JwtAuthGuard implements CanActivate {
     if (!user) {
       throw new UnauthorizedError("SYNC_REQUIRED");
     }
-    if (user.isDeactivated()) {
+    if (user.isDeactivated() && !user.isStudent()) {
       throw new ForbiddenError("ACCOUNT_DISABLED");
     }
     request.identity = identity;

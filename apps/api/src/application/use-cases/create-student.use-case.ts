@@ -33,18 +33,7 @@ export class CreateStudentUseCase {
       if (existing?.isCoach()) {
         throw new ConflictError("EMAIL_IS_COACH");
       }
-      if (existing?.coachId && existing.coachId !== coach.id) {
-        throw new ConflictError("STUDENT_ALREADY_ASSIGNED");
-      }
-      if (existing?.coachId === coach.id) {
-        return {
-          id: existing.id,
-          email: existing.email,
-          displayName: existing.props.displayName,
-          coachId: coach.id,
-        };
-      }
-      const pending = await ctx.invites.findPendingByEmail(email);
+      const pending = await ctx.invites.findPendingByEmailAndCoach(email, coach.id);
       if (!pending) {
         await ctx.invites.create(email, coach.id);
       }
@@ -52,9 +41,8 @@ export class CreateStudentUseCase {
         ? await ctx.users.update(
             new User({
               ...existing.props,
-              displayName: input.displayName,
+              displayName: existing.props.displayName || input.displayName,
               role: Role.STUDENT,
-              coachId: coach.id,
               trialEndsAt: null,
             }),
           )
@@ -63,11 +51,20 @@ export class CreateStudentUseCase {
             email,
             displayName: input.displayName,
             role: Role.STUDENT,
-            coachId: coach.id,
             trialEndsAt: null,
           });
+      const membership = await ctx.memberships.find(coach.id, student.id);
+      if (!membership) {
+        await ctx.memberships.create(coach.id, student.id);
+      } else if (membership.deactivatedAt !== null) {
+        await ctx.memberships.setDeactivatedAt(coach.id, student.id, null);
+      }
       const period = BillingPeriod.fromDate(now).value;
-      await ctx.payments.upsert(student.id, period, PaymentStatus.PENDING);
+      await ctx.payments.upsert(student.id, coach.id, period, PaymentStatus.PENDING);
+      const invite = pending ?? (await ctx.invites.findPendingByEmailAndCoach(email, coach.id));
+      if (invite) {
+        await ctx.invites.consume(invite.id, now);
+      }
       return {
         id: student.id,
         email: student.email,

@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { UnitOfWork, UnitOfWorkContext } from "../../application/ports/unit-of-work";
 import { PrismaCoachInviteRepository } from "./prisma-coach-invite.repository";
+import { PrismaCoachStudentRepository } from "./prisma-coach-student.repository";
 import { PrismaStudentInviteRepository } from "./prisma-invite.repository";
 import { PrismaExerciseLogRepository } from "./prisma-log.repository";
 import { PrismaNotificationRepository } from "./prisma-notification.repository";
@@ -18,6 +19,7 @@ export class PrismaUnitOfWork implements UnitOfWork {
         users: new PrismaUserRepository(client),
         invites: new PrismaStudentInviteRepository(client),
         coachInvites: new PrismaCoachInviteRepository(client),
+        memberships: new PrismaCoachStudentRepository(client),
         routines: new PrismaRoutineRepository(client),
         logs: new PrismaExerciseLogRepository(client),
         payments: new PrismaPaymentRepository(client),

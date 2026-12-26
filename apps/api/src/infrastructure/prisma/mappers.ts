@@ -10,7 +10,6 @@ export function toDomainUser(row: PrismaUser): User {
     email: row.email,
     displayName: row.displayName,
     role: row.role as Role,
-    coachId: row.coachId,
     trialEndsAt: row.trialEndsAt,
     age: row.age,
     heightCm: row.heightCm,

@@ -10,8 +10,10 @@ import {
   NotFoundError,
   ValidationError,
 } from "../../domain/errors/domain-error";
+import { CoachStudentRepository } from "../../domain/repositories/coach-student-repository";
 import { RoutineRepository } from "../../domain/repositories/routine-repository";
 import { UserRepository } from "../../domain/repositories/user-repository";
+import { resolveStudentCoachId } from "../coach-context";
 import { assertCanReadStudent, assertCoachOwnsStudent } from "../ownership";
 import { Clock } from "../ports/clock";
 import { UnitOfWork } from "../ports/unit-of-work";
@@ -47,6 +49,7 @@ export class UpdateProfileUseCase {
 export class SetStudentAccessUseCase {
   constructor(
     private readonly users: UserRepository,
+    private readonly memberships: CoachStudentRepository,
     private readonly clock: Clock,
   ) {}
 
@@ -55,16 +58,19 @@ export class SetStudentAccessUseCase {
     if (!parsed.success) {
       throw new ValidationError("ACCESS_INVALID");
     }
-    const student = assertCoachOwnsStudent(coach, await this.users.findById(studentId));
-    const saved = await this.users.update(
-      new User({
-        ...student.props,
-        deactivatedAt: parsed.data.active ? null : this.clock.now(),
-      }),
+    const student = await assertCoachOwnsStudent(
+      coach,
+      await this.users.findById(studentId),
+      this.memberships,
+    );
+    const saved = await this.memberships.setDeactivatedAt(
+      coach.id,
+      student.id,
+      parsed.data.active ? null : this.clock.now(),
     );
     return {
-      id: saved.id,
-      deactivated: saved.isDeactivated(),
+      id: student.id,
+      deactivated: saved.deactivatedAt !== null,
     };
   }
 }
@@ -72,6 +78,7 @@ export class SetStudentAccessUseCase {
 export class SendCoachMessageUseCase {
   constructor(
     private readonly users: UserRepository,
+    private readonly memberships: CoachStudentRepository,
     private readonly unitOfWork: UnitOfWork,
   ) {}
 
@@ -80,9 +87,14 @@ export class SendCoachMessageUseCase {
     if (!parsed.success) {
       throw new ValidationError("MESSAGE_INVALID");
     }
-    const student = assertCoachOwnsStudent(coach, await this.users.findById(studentId));
-    if (student.isDeactivated()) {
-      throw new ForbiddenError("ACCOUNT_DISABLED");
+    const student = await assertCoachOwnsStudent(
+      coach,
+      await this.users.findById(studentId),
+      this.memberships,
+    );
+    const link = await this.memberships.find(coach.id, student.id);
+    if (link?.deactivatedAt) {
+      throw new ForbiddenError("COACH_ACCESS_DISABLED");
     }
     return this.unitOfWork.run(async (ctx) =>
       ctx.notifications.create({
@@ -98,15 +110,20 @@ export class SendCoachMessageUseCase {
 export class StartNewRoutineUseCase {
   constructor(
     private readonly users: UserRepository,
+    private readonly memberships: CoachStudentRepository,
     private readonly routines: RoutineRepository,
     private readonly clock: Clock,
   ) {}
 
   async execute(coach: User, studentId: string) {
-    const student = assertCoachOwnsStudent(coach, await this.users.findById(studentId));
+    const student = await assertCoachOwnsStudent(
+      coach,
+      await this.users.findById(studentId),
+      this.memberships,
+    );
     const now = this.clock.now();
-    const previous = await this.routines.findByStudentId(student.id);
-    await this.routines.archiveCurrent(student.id, now);
+    const previous = await this.routines.findCurrent(student.id, coach.id);
+    await this.routines.archiveCurrent(student.id, coach.id, now);
     const endsOn = new Date(now.getTime() + 28 * 24 * 60 * 60 * 1000);
     return this.routines.createCurrent({
       studentId: student.id,
@@ -122,10 +139,11 @@ export class StartNewRoutineUseCase {
 export class ListRoutineHistoryUseCase {
   constructor(
     private readonly users: UserRepository,
+    private readonly memberships: CoachStudentRepository,
     private readonly routines: RoutineRepository,
   ) {}
 
-  async execute(actor: User, studentId?: string) {
+  async execute(actor: User, studentId?: string, coachId?: string) {
     const targetId = actor.isStudent() ? actor.id : studentId;
     if (!targetId) {
       throw new ForbiddenError("STUDENT_REQUIRED");
@@ -134,9 +152,14 @@ export class ListRoutineHistoryUseCase {
       throw new ForbiddenError("OWNERSHIP_DENIED");
     }
     if (actor.isCoach()) {
-      assertCanReadStudent(actor, await this.users.findById(targetId));
+      await assertCanReadStudent(actor, await this.users.findById(targetId), this.memberships);
     }
-    const routines = await this.routines.listByStudentId(targetId);
+    const scopeCoachId = actor.isCoach()
+      ? actor.id
+      : await resolveStudentCoachId(actor, coachId, this.memberships);
+    const routines = scopeCoachId
+      ? await this.routines.listByStudentAndCoach(targetId, scopeCoachId)
+      : [];
     return routines
       .slice()
       .sort((left, right) => {
@@ -163,6 +186,7 @@ export class ListRoutineHistoryUseCase {
 export class GetRoutineByIdUseCase {
   constructor(
     private readonly users: UserRepository,
+    private readonly memberships: CoachStudentRepository,
     private readonly routines: RoutineRepository,
   ) {}
 
@@ -171,7 +195,16 @@ export class GetRoutineByIdUseCase {
     if (!routine || routine.isTemplate || !routine.studentId) {
       throw new NotFoundError("ROUTINE_NOT_FOUND");
     }
-    assertCanReadStudent(actor, await this.users.findById(routine.studentId));
+    await assertCanReadStudent(actor, await this.users.findById(routine.studentId), this.memberships);
+    if (actor.isCoach() && routine.coachId !== actor.id) {
+      throw new ForbiddenError("OWNERSHIP_DENIED");
+    }
+    if (actor.isStudent() && routine.coachId) {
+      const link = await this.memberships.find(routine.coachId, actor.id);
+      if (!link) {
+        throw new ForbiddenError("OWNERSHIP_DENIED");
+      }
+    }
     return routine;
   }
 }

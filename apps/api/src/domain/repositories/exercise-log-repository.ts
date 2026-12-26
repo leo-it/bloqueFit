@@ -28,6 +28,7 @@ export type CreateExerciseLogInput = {
 export interface ExerciseLogRepository {
   create(input: CreateExerciseLogInput): Promise<ExerciseLogRecord>;
   listByStudent(studentId: string): Promise<ExerciseLogRecord[]>;
+  listByStudentAndCoach(studentId: string, coachId: string | null): Promise<ExerciseLogRecord[]>;
   listByRoutine(routineId: string): Promise<ExerciseLogRecord[]>;
   listRecentByCoach(coachId: string, take: number): Promise<ExerciseLogRecord[]>;
   findCompletedExerciseIds(studentId: string, since: Date): Promise<string[]>;

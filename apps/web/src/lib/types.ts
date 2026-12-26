@@ -18,12 +18,18 @@ export type CoachDirectory = {
   }>;
 };
 
+export type MeCoach = {
+  id: string;
+  displayName: string;
+};
+
 export type Me = {
   id: string;
   email: string;
   displayName: string;
   role: Role;
-  coachId: string | null;
+  coaches: MeCoach[];
+  hasCoachLink: boolean;
   trialEndsAt: string | null;
   trialExpired: boolean;
   age: number | null;

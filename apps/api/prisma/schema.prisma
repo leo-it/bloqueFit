@@ -33,9 +33,6 @@ model User {
   email       String    @unique
   displayName String
   role        Role
-  coachId     String?
-  coach       User?     @relation("CoachStudents", fields: [coachId], references: [id], onDelete: SetNull)
-  students    User[]    @relation("CoachStudents")
   trialEndsAt   DateTime?
   age           Int?
   heightCm      Int?
@@ -50,12 +47,29 @@ model User {
   studentRoutines Routine[]       @relation("StudentRoutines")
   coachRoutines   Routine[]       @relation("CoachRoutines")
   logs            ExerciseLog[]
-  payments        Payment[]
+  payments        Payment[]       @relation("StudentPayments")
+  coachedPayments Payment[]       @relation("CoachPayments")
   notifications   Notification[]
+  coachLinks      CoachStudent[]  @relation("StudentCoaches")
+  studentLinks    CoachStudent[]  @relation("CoachStudents")
 
-  @@index([coachId])
   @@index([role])
   @@map("users")
+}
+
+model CoachStudent {
+  id            String    @id @default(uuid())
+  coachId       String
+  studentId     String
+  coach         User      @relation("CoachStudents", fields: [coachId], references: [id], onDelete: Cascade)
+  student       User      @relation("StudentCoaches", fields: [studentId], references: [id], onDelete: Cascade)
+  deactivatedAt DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@unique([coachId, studentId])
+  @@index([studentId])
+  @@index([coachId])
+  @@map("coach_students")
 }
 
 model StudentInvite {
@@ -163,14 +177,17 @@ model ExerciseLog {
 model Payment {
   id        String        @id @default(uuid())
   studentId String
-  student   User          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  student   User          @relation("StudentPayments", fields: [studentId], references: [id], onDelete: Cascade)
+  coachId   String
+  coach     User          @relation("CoachPayments", fields: [coachId], references: [id], onDelete: Cascade)
   period    String
   status    PaymentStatus
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
 
-  @@unique([studentId, period])
-  @@index([studentId, period])
+  @@unique([studentId, coachId, period])
+  @@index([studentId, coachId, period])
+  @@index([coachId])
   @@index([status])
   @@map("payments")
 }

@@ -7,6 +7,8 @@ export type StudentInviteRecord = {
 
 export interface StudentInviteRepository {
   findPendingByEmail(email: string): Promise<StudentInviteRecord | null>;
+  findPendingByEmailAndCoach(email: string, coachId: string): Promise<StudentInviteRecord | null>;
+  listPendingByEmail(email: string): Promise<StudentInviteRecord[]>;
   create(email: string, coachId: string): Promise<StudentInviteRecord>;
   consume(id: string, consumedAt: Date): Promise<void>;
 }

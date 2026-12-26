@@ -1,9 +1,11 @@
 import { User } from "../../domain/entities/user";
 import { ForbiddenError } from "../../domain/errors/domain-error";
+import { CoachStudentRepository } from "../../domain/repositories/coach-student-repository";
 import { ExerciseLogRepository } from "../../domain/repositories/exercise-log-repository";
 import { RoutineRepository } from "../../domain/repositories/routine-repository";
 import { UserRepository } from "../../domain/repositories/user-repository";
 import { Clock } from "../ports/clock";
+import { resolveStudentCoachId, studentHasCoachLink } from "../coach-context";
 import { assertCanReadStudent } from "../ownership";
 
 function startOfWeek(date: Date): Date {
@@ -22,28 +24,36 @@ export class GetProgressUseCase {
     private readonly users: UserRepository,
     private readonly logs: ExerciseLogRepository,
     private readonly routines: RoutineRepository,
+    private readonly memberships: CoachStudentRepository,
     private readonly clock: Clock,
   ) {}
 
-  async execute(actor: User, studentId?: string) {
+  async execute(actor: User, studentId?: string, coachId?: string) {
     const now = this.clock.now();
     let targetId = actor.id;
+    let scopeCoachId: string | null = null;
     if (actor.isCoach()) {
       if (!studentId) {
         throw new ForbiddenError("STUDENT_REQUIRED");
       }
-      assertCanReadStudent(actor, await this.users.findById(studentId));
+      await assertCanReadStudent(actor, await this.users.findById(studentId), this.memberships);
       targetId = studentId;
+      scopeCoachId = actor.id;
     } else if (studentId && studentId !== actor.id) {
       throw new ForbiddenError("OWNERSHIP_DENIED");
+    } else {
+      scopeCoachId = await resolveStudentCoachId(actor, coachId, this.memberships);
     }
 
     const student = await this.users.findById(targetId);
+    const hasCoachLink = student ? await studentHasCoachLink(this.memberships, student.id) : false;
     const routine =
-      student && student.coachId === null
+      student && (!hasCoachLink || scopeCoachId === null)
         ? await this.routines.findTemplate()
-        : await this.routines.findByStudentId(targetId);
-    const logs = await this.logs.listByStudent(targetId);
+        : scopeCoachId
+          ? await this.routines.findCurrent(targetId, scopeCoachId)
+          : null;
+    const logs = await this.logs.listByStudentAndCoach(targetId, scopeCoachId);
     const weekStart = startOfWeek(now);
     const weekLogs = logs.filter((log) => log.completedAt >= weekStart);
     const completedDays = new Set(weekLogs.map((log) => dateKey(log.completedAt)));

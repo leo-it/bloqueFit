@@ -1,9 +1,11 @@
 import { User } from "../../domain/entities/user";
 import { ForbiddenError, NotFoundError } from "../../domain/errors/domain-error";
+import { CoachStudentRepository } from "../../domain/repositories/coach-student-repository";
 import { ExerciseLogRepository } from "../../domain/repositories/exercise-log-repository";
 import { RoutineRepository } from "../../domain/repositories/routine-repository";
 import { UserRepository } from "../../domain/repositories/user-repository";
 import { Clock } from "../ports/clock";
+import { resolveStudentCoachId, studentHasCoachLink } from "../coach-context";
 import { assertCanReadStudent } from "../ownership";
 
 function startOfIsoWeek(date: Date): Date {
@@ -18,32 +20,35 @@ export class GetRoutineUseCase {
     private readonly users: UserRepository,
     private readonly routines: RoutineRepository,
     private readonly logs: ExerciseLogRepository,
+    private readonly memberships: CoachStudentRepository,
     private readonly clock: Clock,
   ) {}
 
-  async execute(actor: User, studentId?: string) {
+  async execute(actor: User, studentId?: string, coachId?: string) {
     const now = this.clock.now();
     if (actor.isStudent()) {
       if (studentId && studentId !== actor.id) {
         throw new ForbiddenError("OWNERSHIP_DENIED");
       }
-      if (actor.isTrialExpired(now)) {
+      const hasCoachLink = await studentHasCoachLink(this.memberships, actor.id);
+      if (actor.isTrialExpired(now, hasCoachLink)) {
         throw new ForbiddenError("TRIAL_EXPIRED");
       }
+      const selectedCoachId = await resolveStudentCoachId(actor, coachId, this.memberships);
       const routine =
-        actor.isTrial(now) || actor.coachId === null
+        actor.isTrial(now, hasCoachLink) || selectedCoachId === null
           ? await this.routines.findTemplate()
-          : await this.routines.findByStudentId(actor.id);
+          : await this.routines.findCurrent(actor.id, selectedCoachId);
       if (!routine) {
-        throw new NotFoundError(actor.coachId === null ? "TEMPLATE_NOT_FOUND" : "ROUTINE_NOT_FOUND");
+        throw new NotFoundError(selectedCoachId === null ? "TEMPLATE_NOT_FOUND" : "ROUTINE_NOT_FOUND");
       }
       return this.withWeekProgress(routine, actor.id, now);
     }
     if (!studentId) {
       throw new ForbiddenError("STUDENT_REQUIRED");
     }
-    assertCanReadStudent(actor, await this.users.findById(studentId));
-    const routine = await this.routines.findByStudentId(studentId);
+    await assertCanReadStudent(actor, await this.users.findById(studentId), this.memberships);
+    const routine = await this.routines.findCurrent(studentId, actor.id);
     if (!routine) {
       throw new NotFoundError("ROUTINE_NOT_FOUND");
     }

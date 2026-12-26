@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Put, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Param, Put, Query, UseGuards } from "@nestjs/common";
 import { GetRoutineUseCase } from "../../application/use-cases/get-routine.use-case";
 import { ListRoutineLogsUseCase } from "../../application/use-cases/list-feedbacks.use-case";
 import {
@@ -26,14 +26,14 @@ export class RoutinesController {
 
   @Get("me/routine")
   @Roles(Role.STUDENT)
-  myRoutine(@CurrentUser() user: User) {
-    return this.getRoutine.execute(user);
+  myRoutine(@CurrentUser() user: User, @Query("coachId") coachId?: string) {
+    return this.getRoutine.execute(user, undefined, coachId);
   }
 
   @Get("me/routines")
   @Roles(Role.STUDENT)
-  myHistory(@CurrentUser() user: User) {
-    return this.listHistory.execute(user);
+  myHistory(@CurrentUser() user: User, @Query("coachId") coachId?: string) {
+    return this.listHistory.execute(user, undefined, coachId);
   }
 
   @Get("routines/:id")

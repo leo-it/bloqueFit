@@ -16,8 +16,12 @@ export class PaymentsController {
   ) {}
 
   @Get()
-  list(@CurrentUser() user: User, @Query("studentId") studentId?: string) {
-    return this.listPayments.execute(user, studentId);
+  list(
+    @CurrentUser() user: User,
+    @Query("studentId") studentId?: string,
+    @Query("coachId") coachId?: string,
+  ) {
+    return this.listPayments.execute(user, studentId, coachId);
   }
 
   @Patch(":id")

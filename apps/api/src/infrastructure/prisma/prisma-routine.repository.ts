@@ -88,9 +88,9 @@ function mapRoutine(row: {
 export class PrismaRoutineRepository implements RoutineRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async findByStudentId(studentId: string): Promise<RoutineProps | null> {
+  async findCurrent(studentId: string, coachId: string): Promise<RoutineProps | null> {
     const row = await this.prisma.routine.findFirst({
-      where: { studentId, isTemplate: false, archivedAt: null },
+      where: { studentId, coachId, isTemplate: false, archivedAt: null },
       include: routineInclude,
       orderBy: { updatedAt: "desc" },
     });
@@ -105,18 +105,18 @@ export class PrismaRoutineRepository implements RoutineRepository {
     return row ? mapRoutine(row) : null;
   }
 
-  async listByStudentId(studentId: string): Promise<RoutineProps[]> {
+  async listByStudentAndCoach(studentId: string, coachId: string): Promise<RoutineProps[]> {
     const rows = await this.prisma.routine.findMany({
-      where: { studentId, isTemplate: false },
+      where: { studentId, coachId, isTemplate: false },
       include: routineInclude,
       orderBy: [{ archivedAt: { sort: "desc", nulls: "first" } }, { startsOn: "desc" }],
     });
     return rows.map(mapRoutine);
   }
 
-  async archiveCurrent(studentId: string, archivedAt: Date): Promise<void> {
+  async archiveCurrent(studentId: string, coachId: string, archivedAt: Date): Promise<void> {
     await this.prisma.routine.updateMany({
-      where: { studentId, isTemplate: false, archivedAt: null },
+      where: { studentId, coachId, isTemplate: false, archivedAt: null },
       data: { archivedAt },
     });
   }
@@ -244,7 +244,12 @@ export class PrismaRoutineRepository implements RoutineRepository {
 
   async replaceForStudent(input: UpsertRoutineInput): Promise<RoutineProps> {
     const existing = await this.prisma.routine.findFirst({
-      where: { studentId: input.studentId, isTemplate: false, archivedAt: null },
+      where: {
+        studentId: input.studentId,
+        coachId: input.coachId,
+        isTemplate: false,
+        archivedAt: null,
+      },
       include: { days: { include: { exercises: true } } },
       orderBy: { updatedAt: "desc" },
     });

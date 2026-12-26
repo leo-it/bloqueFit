@@ -3,6 +3,24 @@ import { PaymentStatus } from "../../domain/enums/payment-status";
 import { PaymentRecord, PaymentRepository } from "../../domain/repositories/payment-repository";
 import { toDomainPaymentStatus } from "./mappers";
 
+function mapPayment(row: {
+  id: string;
+  studentId: string;
+  coachId: string;
+  period: string;
+  status: Parameters<typeof toDomainPaymentStatus>[0];
+  student?: { displayName: string };
+}): PaymentRecord {
+  return {
+    id: row.id,
+    studentId: row.studentId,
+    coachId: row.coachId,
+    period: row.period,
+    status: toDomainPaymentStatus(row.status),
+    studentName: row.student?.displayName,
+  };
+}
+
 export class PrismaPaymentRepository implements PaymentRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
@@ -11,57 +29,38 @@ export class PrismaPaymentRepository implements PaymentRepository {
       where: { id },
       include: { student: true },
     });
-    return row
-      ? {
-          id: row.id,
-          studentId: row.studentId,
-          period: row.period,
-          status: toDomainPaymentStatus(row.status),
-          studentName: row.student.displayName,
-        }
-      : null;
+    return row ? mapPayment(row) : null;
   }
 
-  async listByStudent(studentId: string): Promise<PaymentRecord[]> {
+  async listByStudent(studentId: string, coachId?: string): Promise<PaymentRecord[]> {
     const rows = await this.prisma.payment.findMany({
-      where: { studentId },
+      where: coachId ? { studentId, coachId } : { studentId },
       orderBy: { period: "desc" },
     });
-    return rows.map((row) => ({
-      id: row.id,
-      studentId: row.studentId,
-      period: row.period,
-      status: toDomainPaymentStatus(row.status),
-    }));
+    return rows.map((row) => mapPayment(row));
   }
 
   async listByCoach(coachId: string): Promise<PaymentRecord[]> {
     const rows = await this.prisma.payment.findMany({
-      where: { student: { coachId } },
+      where: { coachId },
       include: { student: true },
       orderBy: { period: "desc" },
     });
-    return rows.map((row) => ({
-      id: row.id,
-      studentId: row.studentId,
-      period: row.period,
-      status: toDomainPaymentStatus(row.status),
-      studentName: row.student.displayName,
-    }));
+    return rows.map((row) => mapPayment(row));
   }
 
-  async upsert(studentId: string, period: string, status: PaymentStatus): Promise<PaymentRecord> {
+  async upsert(
+    studentId: string,
+    coachId: string,
+    period: string,
+    status: PaymentStatus,
+  ): Promise<PaymentRecord> {
     const row = await this.prisma.payment.upsert({
-      where: { studentId_period: { studentId, period } },
+      where: { studentId_coachId_period: { studentId, coachId, period } },
       update: {},
-      create: { studentId, period, status },
+      create: { studentId, coachId, period, status },
     });
-    return {
-      id: row.id,
-      studentId: row.studentId,
-      period: row.period,
-      status: toDomainPaymentStatus(row.status),
-    };
+    return mapPayment(row);
   }
 
   async updateStatus(id: string, status: PaymentStatus): Promise<PaymentRecord> {
@@ -69,11 +68,6 @@ export class PrismaPaymentRepository implements PaymentRepository {
       where: { id },
       data: { status },
     });
-    return {
-      id: row.id,
-      studentId: row.studentId,
-      period: row.period,
-      status: toDomainPaymentStatus(row.status),
-    };
+    return mapPayment(row);
   }
 }

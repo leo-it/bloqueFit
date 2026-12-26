@@ -38,7 +38,7 @@ function isActivePath(pathname: string, href: string): boolean {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { me, loading, signOut } = useSession();
+  const { me, loading, signOut, selectedCoachId, setSelectedCoachId } = useSession();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -63,6 +63,22 @@ export function AppShell({ children }: { children: ReactNode }) {
       <aside className="hidden border-r border-line bg-surface p-4 lg:flex lg:flex-col lg:gap-4">
         <p className="text-xl font-bold">BloqueFit</p>
         <p className="text-sm text-muted">{me.displayName}</p>
+        {me.role === "STUDENT" && me.coaches.length > 1 ? (
+          <label className="flex flex-col gap-2 text-sm font-medium">
+            Coach
+            <select
+              className="min-h-touch rounded-xl border border-line bg-bg px-3 text-base"
+              value={selectedCoachId ?? ""}
+              onChange={(event) => setSelectedCoachId(event.target.value)}
+            >
+              {me.coaches.map((coach) => (
+                <option key={coach.id} value={coach.id}>
+                  {coach.displayName}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         <nav aria-label="Principal" className="flex flex-col gap-2">
           {links.map((link) => (
             <Link
@@ -93,6 +109,24 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Button>
           </div>
         </header>
+        {me.role === "STUDENT" && me.coaches.length > 1 ? (
+          <div className="border-b border-line px-4 py-3 lg:hidden">
+            <label className="flex flex-col gap-2 text-sm font-medium">
+              Coach
+              <select
+                className="min-h-touch rounded-xl border border-line bg-bg px-3 text-base"
+                value={selectedCoachId ?? ""}
+                onChange={(event) => setSelectedCoachId(event.target.value)}
+              >
+                {me.coaches.map((coach) => (
+                  <option key={coach.id} value={coach.id}>
+                    {coach.displayName}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        ) : null}
         <main className="flex-1 px-4 py-4 pb-32 lg:px-8 lg:pb-8">{children}</main>
         <nav
           aria-label="Principal móvil"

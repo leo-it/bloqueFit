@@ -101,6 +101,7 @@ async function main() {
   await prisma.routine.deleteMany();
   await prisma.studentInvite.deleteMany();
   await prisma.coachInvite.deleteMany();
+  await prisma.coachStudent.deleteMany();
   await prisma.user.deleteMany();
 
   const passwordHash = await hashPassword("bloquefit");
@@ -121,7 +122,6 @@ async function main() {
       email: "lucia@bloquefit.local",
       displayName: "Lucía Pérez",
       role: Role.STUDENT,
-      coachId: coach.id,
       passwordHash,
       age: 29,
       heightCm: 165,
@@ -135,9 +135,15 @@ async function main() {
       email: "martin@bloquefit.local",
       displayName: "Martín Gómez",
       role: Role.STUDENT,
-      coachId: coach.id,
       passwordHash,
     },
+  });
+
+  await prisma.coachStudent.createMany({
+    data: [
+      { coachId: coach.id, studentId: paidStudent.id },
+      { coachId: coach.id, studentId: pendingStudent.id },
+    ],
   });
 
   await createRoutine({
@@ -163,8 +169,8 @@ async function main() {
 
   await prisma.payment.createMany({
     data: [
-      { studentId: paidStudent.id, period: "2026-12", status: PaymentStatus.PAID },
-      { studentId: pendingStudent.id, period: "2026-12", status: PaymentStatus.PENDING },
+      { studentId: paidStudent.id, coachId: coach.id, period: "2026-12", status: PaymentStatus.PAID },
+      { studentId: pendingStudent.id, coachId: coach.id, period: "2026-12", status: PaymentStatus.PENDING },
     ],
   });
 

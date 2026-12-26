@@ -31,7 +31,11 @@ export class LogsController {
   }
 
   @Get("students/:id/logs")
-  logs(@CurrentUser() user: User, @Param("id") id: string) {
-    return this.listFeedbacks.execute(user, id);
+  logs(
+    @CurrentUser() user: User,
+    @Param("id") id: string,
+    @Query("coachId") coachId?: string,
+  ) {
+    return this.listFeedbacks.execute(user, id, coachId);
   }
 }

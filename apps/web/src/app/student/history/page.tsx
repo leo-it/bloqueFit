@@ -5,11 +5,12 @@ import { RoutineHistoryList } from "@/components/routine-history-list";
 import { useSession } from "@/components/session-provider";
 import { Card } from "@/components/ui/card";
 import { api } from "@/lib/api";
+import { withCoachQuery } from "@/lib/coach-selection";
 import { RoutineHistoryItem } from "@/lib/types";
 import { useEffect, useState } from "react";
 
 export default function StudentHistoryPage() {
-  const { me, token } = useSession();
+  const { me, token, selectedCoachId } = useSession();
   const [history, setHistory] = useState<RoutineHistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -19,11 +20,11 @@ export default function StudentHistoryPage() {
       return;
     }
     setLoading(true);
-    void api<RoutineHistoryItem[]>("/me/routines", token)
+    void api<RoutineHistoryItem[]>(withCoachQuery("/me/routines", selectedCoachId), token)
       .then(setHistory)
       .catch(() => setError("No pudimos cargar el historial."))
       .finally(() => setLoading(false));
-  }, [token, me]);
+  }, [token, me, selectedCoachId]);
 
   if (me?.trialExpired) {
     return (

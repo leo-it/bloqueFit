@@ -61,6 +61,25 @@ export class PrismaExerciseLogRepository implements ExerciseLogRepository {
     return rows.map(mapLog);
   }
 
+  async listByStudentAndCoach(
+    studentId: string,
+    coachId: string | null,
+  ): Promise<ExerciseLogRecord[]> {
+    const rows = await this.prisma.exerciseLog.findMany({
+      where: {
+        studentId,
+        exerciseItem: {
+          workoutDay: {
+            routine: coachId === null ? { isTemplate: true } : { coachId, isTemplate: false },
+          },
+        },
+      },
+      include: logInclude,
+      orderBy: { completedAt: "desc" },
+    });
+    return rows.map(mapLog);
+  }
+
   async listByRoutine(routineId: string): Promise<ExerciseLogRecord[]> {
     const rows = await this.prisma.exerciseLog.findMany({
       where: { exerciseItem: { workoutDay: { routineId } } },
@@ -89,7 +108,7 @@ export class PrismaExerciseLogRepository implements ExerciseLogRepository {
 
   async listRecentByCoach(coachId: string, take: number): Promise<ExerciseLogRecord[]> {
     const rows = await this.prisma.exerciseLog.findMany({
-      where: { student: { coachId } },
+      where: { exerciseItem: { workoutDay: { routine: { coachId } } } },
       include: logInclude,
       orderBy: { completedAt: "desc" },
       take,
