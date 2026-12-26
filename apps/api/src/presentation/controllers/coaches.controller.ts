@@ -1,5 +1,6 @@
-import { Body, Controller, Get, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Param, Post, UseGuards } from "@nestjs/common";
 import {
+  DeactivateCoachUseCase,
   InviteCoachUseCase,
   ListCoachesUseCase,
 } from "../../application/use-cases/coach-invite.use-cases";
@@ -16,6 +17,7 @@ export class CoachesController {
   constructor(
     private readonly inviteCoach: InviteCoachUseCase,
     private readonly listCoaches: ListCoachesUseCase,
+    private readonly deactivateCoach: DeactivateCoachUseCase,
   ) {}
 
   @Get()
@@ -28,5 +30,11 @@ export class CoachesController {
   @Roles(Role.ADMIN)
   invite(@CurrentUser() user: User, @Body() body: unknown) {
     return this.inviteCoach.execute(user, body);
+  }
+
+  @Post(":id/deactivate")
+  @Roles(Role.ADMIN)
+  deactivate(@CurrentUser() user: User, @Param("id") id: string) {
+    return this.deactivateCoach.execute(user, id);
   }
 }

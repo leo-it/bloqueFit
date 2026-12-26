@@ -10,11 +10,14 @@ import { CoachDirectory } from "@/lib/types";
 import { inviteCoachSchema } from "@bloquefit/shared";
 import { FormEvent, useEffect, useState } from "react";
 
+type CoachRow = CoachDirectory["coaches"][number];
+
 export default function AdminCoachesPage() {
   const { me, token } = useSession();
   const [directory, setDirectory] = useState<CoachDirectory | null>(null);
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<CoachRow | null>(null);
 
   async function load() {
     if (!token) {
@@ -51,6 +54,20 @@ export default function AdminCoachesPage() {
       await load();
     } catch {
       setMessage("No pudimos invitar a ese coach.");
+    }
+  }
+
+  async function confirmDelete() {
+    if (!token || !pendingDelete) {
+      return;
+    }
+    try {
+      await api(`/coaches/${pendingDelete.id}/deactivate`, token, { method: "POST" });
+      setPendingDelete(null);
+      setMessage("Coach eliminado.");
+      await load();
+    } catch {
+      setMessage("No pudimos eliminar a ese coach.");
     }
   }
 
@@ -96,14 +113,49 @@ export default function AdminCoachesPage() {
           <ul className="mt-3 space-y-2">
             {(directory?.coaches ?? []).map((coach) => (
               <li key={coach.id} className="rounded-xl bg-raised p-3">
-                <p className="font-semibold">{coach.displayName}</p>
-                <p className="text-muted">{coach.email}</p>
-                <p className="text-sm">{coach.role === "ADMIN" ? "Admin" : "Coach"}</p>
+                <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                  <div>
+                    <p className="font-semibold">{coach.displayName}</p>
+                    <p className="text-muted">{coach.email}</p>
+                    <p className="text-sm">{coach.role === "ADMIN" ? "Admin" : "Coach"}</p>
+                  </div>
+                  {coach.role === "COACH" ? (
+                    <Button type="button" variant="danger" onClick={() => setPendingDelete(coach)}>
+                      Eliminar
+                    </Button>
+                  ) : null}
+                </div>
               </li>
             ))}
           </ul>
         </Card>
       </div>
+      {pendingDelete ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <Card className="w-full max-w-md space-y-4">
+            <h2 className="text-xl font-bold">Eliminar coach</h2>
+            <p>
+              Vas a eliminar a {pendingDelete.displayName} ({pendingDelete.email}). No va a poder
+              entrar y deja de aparecer como coach.
+            </p>
+            {pendingDelete.studentCount > 0 ? (
+              <p>
+                Este coach tiene {pendingDelete.studentCount}{" "}
+                {pendingDelete.studentCount === 1 ? "alumno vinculado" : "alumnos vinculados"}. Se
+                corta el vínculo, pero se conservan rutinas, historial y pagos.
+              </p>
+            ) : null}
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="danger" onClick={() => void confirmDelete()}>
+                Confirmar
+              </Button>
+              <Button type="button" variant="secondary" onClick={() => setPendingDelete(null)}>
+                Cancelar
+              </Button>
+            </div>
+          </Card>
+        </div>
+      ) : null}
     </AppShell>
   );
 }

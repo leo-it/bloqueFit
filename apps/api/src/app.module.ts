@@ -40,6 +40,7 @@ import {
   DevResetPasswordUseCase,
 } from "./application/use-cases/dev-auth.use-case";
 import {
+  DeactivateCoachUseCase,
   InviteCoachUseCase,
   ListCoachesUseCase,
 } from "./application/use-cases/coach-invite.use-cases";
@@ -194,8 +195,14 @@ import { RolesGuard } from "./presentation/guards/roles.guard";
     },
     {
       provide: ListCoachesUseCase,
-      useFactory: (users, invites) => new ListCoachesUseCase(users, invites),
-      inject: [USER_REPOSITORY, COACH_INVITE_REPOSITORY],
+      useFactory: (users, invites, memberships) =>
+        new ListCoachesUseCase(users, invites, memberships),
+      inject: [USER_REPOSITORY, COACH_INVITE_REPOSITORY, COACH_STUDENT_REPOSITORY],
+    },
+    {
+      provide: DeactivateCoachUseCase,
+      useFactory: (users, uow, clock) => new DeactivateCoachUseCase(users, uow, clock),
+      inject: [USER_REPOSITORY, UNIT_OF_WORK, CLOCK],
     },
     {
       provide: UpdateProfileUseCase,

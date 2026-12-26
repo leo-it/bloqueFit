@@ -58,6 +58,13 @@ export class PrismaCoachStudentRepository implements CoachStudentRepository {
     return rows.map(mapLink);
   }
 
+  async deactivateActiveByCoach(coachId: string, deactivatedAt: Date): Promise<void> {
+    await this.prisma.coachStudent.updateMany({
+      where: { coachId, deactivatedAt: null },
+      data: { deactivatedAt },
+    });
+  }
+
   async create(coachId: string, studentId: string): Promise<CoachStudentRecord> {
     const row = await this.prisma.coachStudent.create({
       data: { coachId, studentId },

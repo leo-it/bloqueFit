@@ -11,6 +11,7 @@ export type CoachDirectory = {
     displayName: string;
     role: Role;
     deactivated: boolean;
+    studentCount: number;
   }>;
   invites: Array<{
     id: string;

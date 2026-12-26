@@ -12,6 +12,7 @@ export interface CoachStudentRepository {
   find(coachId: string, studentId: string): Promise<CoachStudentRecord | null>;
   listByStudent(studentId: string): Promise<CoachStudentRecord[]>;
   listByCoach(coachId: string): Promise<CoachStudentRecord[]>;
+  deactivateActiveByCoach(coachId: string, deactivatedAt: Date): Promise<void>;
   create(coachId: string, studentId: string): Promise<CoachStudentRecord>;
   setDeactivatedAt(
     coachId: string,
