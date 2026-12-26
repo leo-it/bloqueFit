@@ -257,6 +257,7 @@ export default function CoachStudentPage() {
                             prescriptionText: event.target.checked ? "Indicación" : null,
                             sets: event.target.checked ? null : 3,
                             reps: event.target.checked ? null : 8,
+                            targetWeight: event.target.checked ? null : exercise.targetWeight,
                             restSeconds: event.target.checked ? null : 90,
                           };
                           days[dayIndex] = { ...day, exercises };
@@ -309,6 +310,44 @@ export default function CoachStudentPage() {
                             const days = [...routine.days];
                             const exercises = [...day.exercises];
                             exercises[exerciseIndex] = { ...exercise, reps: Number(event.target.value) };
+                            days[dayIndex] = { ...day, exercises };
+                            setRoutine({ ...routine, days });
+                          }}
+                        />
+                        <Input
+                          label="Peso (kg)"
+                          name={`weight-${exercise.id}`}
+                          type="number"
+                          min={0}
+                          step="0.5"
+                          value={exercise.targetWeight ?? ""}
+                          onChange={(event) => {
+                            const days = [...routine.days];
+                            const exercises = [...day.exercises];
+                            exercises[exerciseIndex] = {
+                              ...exercise,
+                              targetWeight:
+                                event.target.value === "" ? null : Number(event.target.value),
+                            };
+                            days[dayIndex] = { ...day, exercises };
+                            setRoutine({ ...routine, days });
+                          }}
+                        />
+                        <Input
+                          label="Pausa (segundos)"
+                          name={`rest-${exercise.id}`}
+                          type="number"
+                          min={0}
+                          max={600}
+                          value={exercise.restSeconds ?? ""}
+                          onChange={(event) => {
+                            const days = [...routine.days];
+                            const exercises = [...day.exercises];
+                            exercises[exerciseIndex] = {
+                              ...exercise,
+                              restSeconds:
+                                event.target.value === "" ? null : Number(event.target.value),
+                            };
                             days[dayIndex] = { ...day, exercises };
                             setRoutine({ ...routine, days });
                           }}
