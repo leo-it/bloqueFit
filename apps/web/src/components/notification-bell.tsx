@@ -26,7 +26,9 @@ export function NotificationBell() {
   return (
     <Link
       href="/notifications"
-      className="relative inline-flex min-h-touch min-w-touch items-center justify-center rounded-xl border border-line bg-raised"
+      className={`relative inline-flex min-h-touch min-w-touch items-center justify-center rounded-xl border border-line bg-raised ${
+        pathname.startsWith("/notifications") ? "text-accent" : "text-text"
+      }`}
       aria-label={count > 0 ? `Notificaciones, ${count} sin leer` : "Notificaciones"}
     >
       <Bell aria-hidden="true" className="h-5 w-5" />

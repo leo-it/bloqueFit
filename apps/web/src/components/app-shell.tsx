@@ -14,18 +14,13 @@ const studentLinks = [
   { href: "/student/train", label: "Entrenar" },
   { href: "/student/history", label: "Historial" },
   { href: "/progress", label: "Progreso" },
-  { href: "/notifications", label: "Avisos" },
 ];
 
-const coachLinks = [
-  { href: "/coach", label: "Alumnos" },
-  { href: "/notifications", label: "Avisos" },
-];
+const coachLinks = [{ href: "/coach", label: "Alumnos" }];
 
 const adminLinks = [
   { href: "/coach", label: "Alumnos" },
   { href: "/coach/coaches", label: "Coaches" },
-  { href: "/notifications", label: "Avisos" },
 ];
 
 function isActivePath(pathname: string, href: string): boolean {
@@ -61,6 +56,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const links = me.role === "ADMIN" ? adminLinks : isCoachRole(me.role) ? coachLinks : studentLinks;
+  const profileActive = pathname.startsWith("/account");
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[240px_1fr]">
@@ -98,12 +94,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
         <div className="mt-auto flex flex-col gap-2">
           <Link
-            href="/account/password"
+            href="/account"
             className={`min-h-touch rounded-xl px-3 py-2 font-medium ${
-              pathname.startsWith("/account/password") ? "bg-raised text-accent" : "text-text"
+              profileActive ? "bg-raised text-accent" : "text-text"
             }`}
           >
-            Contraseña
+            Perfil
           </Link>
           <div className="flex items-center gap-2">
             <NotificationBell />
@@ -117,13 +113,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         <header className="flex items-center justify-between border-b border-line px-4 py-3 lg:hidden">
           <p className="text-lg font-bold">BloqueFit</p>
           <div className="flex items-center gap-2">
-            <Link href="/account/password" className="text-sm font-semibold text-accent">
-              Contraseña
-            </Link>
             <NotificationBell />
-            <Button variant="ghost" onClick={() => void signOut()}>
-              Salir
-            </Button>
+            <Link
+              href="/account"
+              className={`inline-flex min-h-touch items-center rounded-xl px-3 text-sm font-semibold ${
+                profileActive ? "bg-raised text-accent" : "text-text"
+              }`}
+            >
+              Perfil
+            </Link>
           </div>
         </header>
         {me.role === "STUDENT" && me.coaches.length > 1 ? (
