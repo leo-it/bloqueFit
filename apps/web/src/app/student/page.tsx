@@ -5,7 +5,8 @@ import { useSession } from "@/components/session-provider";
 import { Card } from "@/components/ui/card";
 import { api } from "@/lib/api";
 import { withCoachQuery } from "@/lib/coach-selection";
-import { Progress, Routine } from "@/lib/types";
+import { Progress, Routine, WeekPlan } from "@/lib/types";
+import { withWeekQuery } from "@/lib/week";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -24,7 +25,7 @@ export default function StudentHomePage() {
     }
     void Promise.all([
       api<Progress>(withCoachQuery("/progress/me", selectedCoachId), token),
-      api<Routine>(withCoachQuery("/me/routine", selectedCoachId), token),
+      api<WeekPlan>(withWeekQuery("/me/routine", selectedCoachId), token).then((plan) => plan.routine),
     ])
       .then(([nextProgress, nextRoutine]) => {
         setProgress(nextProgress);

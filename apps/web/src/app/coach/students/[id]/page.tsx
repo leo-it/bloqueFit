@@ -7,7 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
-import { Feedback, Progress, Routine } from "@/lib/types";
+import { WeekPager } from "@/components/week-pager";
+import { Feedback, Progress, Routine, WeekPlan } from "@/lib/types";
+import { shiftWeek } from "@/lib/week";
 import { nextFreeWeekday, weekdayLabel } from "@/lib/weekdays";
 import { upsertRoutineSchema, WEEKDAY_LABELS } from "@bloquefit/shared";
 import { useParams } from "next/navigation";
@@ -40,8 +42,8 @@ function emptyRoutine(): Routine {
   return {
     id: "new",
     name: "Nueva rutina",
-    startsOn: "2026-12-01",
-    endsOn: "2026-12-31",
+    startsOn: new Date().toISOString().slice(0, 10),
+    endsOn: new Date().toISOString().slice(0, 10),
     days: [
       {
         id: crypto.randomUUID(),
@@ -63,17 +65,22 @@ export default function CoachStudentPage() {
   const [logs, setLogs] = useState<Feedback[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [plan, setPlan] = useState<WeekPlan | null>(null);
+  const [copyExercises, setCopyExercises] = useState(false);
 
-  async function load() {
+  async function load(week?: string | null) {
     if (!token) {
       return;
     }
-    const [nextRoutine, nextProgress, nextLogs] = await Promise.all([
-      api<Routine>(`/students/${params.id}/routine`, token).catch(() => null),
+    const query = week ? `?week=${week}` : "";
+    const [nextPlan, nextProgress, nextLogs] = await Promise.all([
+      api<WeekPlan>(`/students/${params.id}/routine${query}`, token),
       api<Progress>(`/students/${params.id}/progress`, token),
       api<Feedback[]>(`/students/${params.id}/logs`, token),
     ]);
-    setRoutine(nextRoutine);
+    setPlan(nextPlan);
+    setRoutine(nextPlan.routine);
+    setCopyExercises(false);
     setProgress(nextProgress);
     setLogs(nextLogs);
   }
@@ -82,6 +89,33 @@ export default function CoachStudentPage() {
     void load().catch(() => setMessage("No pudimos cargar la planilla."));
   }, [token, params.id]);
 
+  function createWeek() {
+    if (!plan) {
+      return;
+    }
+    const source = copyExercises ? plan.copySource : null;
+    if (source) {
+      setRoutine({
+        ...source,
+        id: "new",
+        name: source.name,
+        startsOn: plan.weekStart,
+        endsOn: plan.weekEnd,
+        days: source.days.map((day) => ({
+          ...day,
+          id: crypto.randomUUID(),
+          exercises: day.exercises.map((exercise) => ({
+            ...exercise,
+            id: crypto.randomUUID(),
+          })),
+        })),
+      });
+      return;
+    }
+    const created = emptyRoutine();
+    setRoutine({ ...created, name: "Semana", startsOn: plan.weekStart, endsOn: plan.weekEnd });
+  }
+
   async function onSave(event: FormEvent) {
     event.preventDefault();
     if (!token || !routine) {
@@ -89,8 +123,8 @@ export default function CoachStudentPage() {
     }
     const payload = {
       name: routine.name,
-      startsOn: routine.startsOn.slice(0, 10),
-      endsOn: routine.endsOn.slice(0, 10),
+      startsOn: plan?.weekStart ?? routine.startsOn.slice(0, 10),
+      endsOn: plan?.weekEnd ?? routine.endsOn.slice(0, 10),
       days: routine.days.map((day) => ({
         sortOrder: day.sortOrder,
         weekday: day.weekday,
@@ -127,7 +161,18 @@ export default function CoachStudentPage() {
         body: JSON.stringify(parsed.data),
       });
       setRoutine(saved);
+      setPlan((current) =>
+        current
+          ? {
+              ...current,
+              routine: saved,
+              previousWeekStart: current.previousWeekStart,
+              nextWeekStart: current.nextWeekStart,
+            }
+          : current,
+      );
       setMessage("Rutina guardada y alumno notificado.");
+      await load(plan?.weekStart);
     } catch {
       setMessage("No pudimos guardar la rutina.");
     } finally {
@@ -156,28 +201,22 @@ export default function CoachStudentPage() {
         </div>
         {routine ? (
           <form className="space-y-4" onSubmit={(event) => void onSave(event)}>
+            {plan ? (
+              <WeekPager
+                weekStart={plan.weekStart}
+                weekEnd={plan.weekEnd}
+                canPrevious
+                canNext
+                onPrevious={() => void load(shiftWeek(plan.weekStart, -1))}
+                onNext={() => void load(shiftWeek(plan.weekStart, 1))}
+              />
+            ) : null}
             <Input
-              label="Nombre del mesociclo"
+              label="Nombre de la semana"
               name="routineName"
               value={routine.name}
               onChange={(event) => setRoutine({ ...routine, name: event.target.value })}
             />
-            <div className="grid gap-3 md:grid-cols-2">
-              <Input
-                label="Inicio"
-                name="startsOn"
-                type="date"
-                value={routine.startsOn.slice(0, 10)}
-                onChange={(event) => setRoutine({ ...routine, startsOn: event.target.value })}
-              />
-              <Input
-                label="Fin"
-                name="endsOn"
-                type="date"
-                value={routine.endsOn.slice(0, 10)}
-                onChange={(event) => setRoutine({ ...routine, endsOn: event.target.value })}
-              />
-            </div>
             {routine.days.map((day, dayIndex) => (
               <Card key={day.id} className="space-y-3">
                 <label className="flex flex-col gap-2 text-sm font-medium">
@@ -443,10 +482,31 @@ export default function CoachStudentPage() {
             </Button>
           </form>
         ) : (
-          <Card>
-            <p>Este alumno todavía no tiene rutina. Podés crearla guardando una base.</p>
-            <Button className="mt-3" type="button" onClick={() => setRoutine(emptyRoutine())}>
-              Crear rutina base
+          <Card className="space-y-3">
+            {plan ? (
+              <WeekPager
+                weekStart={plan.weekStart}
+                weekEnd={plan.weekEnd}
+                canPrevious
+                canNext
+                onPrevious={() => void load(shiftWeek(plan.weekStart, -1))}
+                onNext={() => void load(shiftWeek(plan.weekStart, 1))}
+              />
+            ) : null}
+            <p>Esta semana no tiene rutina.</p>
+            {plan?.copySource ? (
+              <label className="flex min-h-touch items-center gap-3 text-sm font-medium">
+                <input
+                  type="checkbox"
+                  checked={copyExercises}
+                  onChange={(event) => setCopyExercises(event.target.checked)}
+                  className="h-5 w-5 accent-accent"
+                />
+                Copiar ejercicios de una semana anterior
+              </label>
+            ) : null}
+            <Button type="button" onClick={createWeek}>
+              Crear semana
             </Button>
           </Card>
         )}

@@ -5,6 +5,7 @@ import { ValidationError } from "../../domain/errors/domain-error";
 import { CoachStudentRepository } from "../../domain/repositories/coach-student-repository";
 import { UserRepository } from "../../domain/repositories/user-repository";
 import { VideoUrl } from "../../domain/value-objects/video-url";
+import { addDays, dateKey, isExactWeek, parseWeekStart, selectWeekRoutine, startOfIsoWeek } from "../../domain/iso-week";
 import { assertCoachOwnsStudent } from "../ownership";
 import { UnitOfWork } from "../ports/unit-of-work";
 
@@ -26,8 +27,19 @@ export class UpsertRoutineUseCase {
       throw new ValidationError("ROUTINE_INVALID");
     }
     const input = parsed.data;
+    const monday = parseWeekStart(input.startsOn, startOfIsoWeek(new Date(input.startsOn)));
+    const sunday = addDays(monday, 6);
     return this.unitOfWork.run(async (ctx) => {
-      const previous = await ctx.routines.findCurrent(student.id, coach.id);
+      const active = await ctx.routines.listActive(student.id, coach.id);
+      const exact = selectWeekRoutine(active, monday, false);
+      const hasExactWeek = active.some((routine) =>
+        isExactWeek(routine, startOfIsoWeek(routine.startsOn)),
+      );
+      const legacy =
+        !exact && !hasExactWeek && dateKey(monday) === dateKey(startOfIsoWeek(new Date()))
+          ? selectWeekRoutine(active, monday, true)
+          : null;
+      const previous = exact ?? legacy;
       const previousVideos = new Set(
         previous?.days.flatMap((day) =>
           day.exercises.map((exercise) => exercise.videoUrl).filter(Boolean),
@@ -63,11 +75,12 @@ export class UpsertRoutineUseCase {
         }),
       }));
       const routine = await ctx.routines.replaceForStudent({
+        routineId: previous?.id,
         studentId: student.id,
         coachId: coach.id,
         name: input.name,
-        startsOn: new Date(input.startsOn),
-        endsOn: new Date(input.endsOn),
+        startsOn: monday,
+        endsOn: sunday,
         days,
       });
       await ctx.notifications.create({

@@ -26,8 +26,12 @@ export class RoutinesController {
 
   @Get("me/routine")
   @Roles(Role.STUDENT)
-  myRoutine(@CurrentUser() user: User, @Query("coachId") coachId?: string) {
-    return this.getRoutine.execute(user, undefined, coachId);
+  myRoutine(
+    @CurrentUser() user: User,
+    @Query("coachId") coachId?: string,
+    @Query("week") week?: string,
+  ) {
+    return this.getRoutine.execute(user, undefined, coachId, week);
   }
 
   @Get("me/routines")
@@ -52,8 +56,12 @@ export class RoutinesController {
   }
 
   @Get("students/:id/routine")
-  studentRoutine(@CurrentUser() user: User, @Param("id") id: string) {
-    return this.getRoutine.execute(user, id);
+  studentRoutine(
+    @CurrentUser() user: User,
+    @Param("id") id: string,
+    @Query("week") week?: string,
+  ) {
+    return this.getRoutine.execute(user, id, undefined, week);
   }
 
   @Put("students/:id/routine")

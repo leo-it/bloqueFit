@@ -79,6 +79,16 @@ export type Routine = {
   }>;
 };
 
+export type WeekPlan = {
+  weekStart: string;
+  weekEnd: string;
+  isCurrentWeek: boolean;
+  previousWeekStart: string | null;
+  nextWeekStart: string | null;
+  routine: Routine | null;
+  copySource: Routine | null;
+};
+
 export type RoutineHistoryItem = {
   id: string;
   name: string;

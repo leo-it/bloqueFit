@@ -8,10 +8,11 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/lib/api";
-import { withCoachQuery } from "@/lib/coach-selection";
 import { groupExercises } from "@/lib/exercise-groups";
-import { Exercise, Routine } from "@/lib/types";
+import { WeekPager } from "@/components/week-pager";
+import { Exercise, Routine, WeekPlan } from "@/lib/types";
 import { weekdayLabel } from "@/lib/weekdays";
+import { withWeekQuery } from "@/lib/week";
 import { saveExerciseLogSchema } from "@bloquefit/shared";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
@@ -34,15 +35,20 @@ export default function TrainPage() {
   const [videoUrl, setVideoUrl] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [plan, setPlan] = useState<WeekPlan | null>(null);
 
-  async function loadRoutine() {
+  async function loadRoutine(week?: string | null) {
     if (!token || me?.trialExpired) {
       return;
     }
     try {
-      const next = await api<Routine>(withCoachQuery("/me/routine", selectedCoachId), token);
-      setRoutine(next);
+      const next = await api<WeekPlan>(withWeekQuery("/me/routine", selectedCoachId, week), token);
+      setPlan(next);
+      setRoutine(next.routine);
+      setDayIndex(0);
+      setMessage(next.routine ? null : "Esta semana no tiene rutina.");
     } catch {
+      setPlan(null);
       setRoutine(null);
       setMessage("Todavía no hay una rutina para este coach.");
     }
@@ -107,8 +113,8 @@ export default function TrainPage() {
         method: "POST",
         body: JSON.stringify(parsed.data),
       });
+      await loadRoutine(plan?.weekStart);
       setMessage(completedIds.has(exercise.id) ? "Cambios guardados." : "Ejercicio registrado.");
-      await loadRoutine();
       if (!completedIds.has(exercise.id)) {
         const currentIndex = day?.exercises.findIndex((item) => item.id === exercise.id) ?? -1;
         const next = currentIndex >= 0 ? day?.exercises[currentIndex + 1] : undefined;
@@ -138,6 +144,16 @@ export default function TrainPage() {
     <AppShell>
       <div className="mx-auto max-w-2xl space-y-4">
         <h1 className="text-3xl font-bold">Entrenamiento</h1>
+        {plan ? (
+          <WeekPager
+            weekStart={plan.weekStart}
+            weekEnd={plan.weekEnd}
+            canPrevious={Boolean(plan.previousWeekStart)}
+            canNext={Boolean(plan.nextWeekStart)}
+            onPrevious={() => void loadRoutine(plan.previousWeekStart)}
+            onNext={() => void loadRoutine(plan.nextWeekStart)}
+          />
+        ) : null}
         {routine ? (
           <div className="flex flex-wrap gap-2">
             {days.map((item, index) => {
@@ -157,13 +173,15 @@ export default function TrainPage() {
               );
             })}
           </div>
+        ) : plan ? (
+          <p>{message ?? "Esta semana no tiene rutina."}</p>
         ) : (
           <div className="flex items-center gap-3 text-muted" role="status">
             <Spinner />
             <p>Cargando rutina…</p>
           </div>
         )}
-        {dayCompleted ? (
+        {plan?.isCurrentWeek && dayCompleted ? (
           <Card>
             <p>Este día ya está completo esta semana. Vas a poder repetirlo la semana que viene.</p>
           </Card>
@@ -230,9 +248,13 @@ export default function TrainPage() {
                             allowFullScreen
                           />
                         ) : null}
-                        {done ? (
+                        {plan?.isCurrentWeek ? null : (
+                          <p role="status">Estás mirando otra semana. Podés entrenar solo la semana actual.</p>
+                        )}
+                        {plan?.isCurrentWeek && done ? (
                           <p role="status">Este ejercicio ya está completo esta semana. Podés editar el registro.</p>
                         ) : null}
+                        {plan?.isCurrentWeek ? (
                         <form
                           className="space-y-4"
                           onSubmit={(event) => void onSubmit(event, exercise)}
@@ -265,6 +287,7 @@ export default function TrainPage() {
                             {done ? "Guardar cambios" : "Completar ejercicio"}
                           </Button>
                         </form>
+                        ) : null}
                       </div>
                     ) : null}
                   </div>

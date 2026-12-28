@@ -4,6 +4,7 @@ import {
   RoutineRepository,
   UpsertRoutineInput,
 } from "../../domain/repositories/routine-repository";
+import { startOfIsoWeek, selectWeekRoutine } from "../../domain/iso-week";
 import { decimalToNumber } from "./mappers";
 
 const routineInclude = {
@@ -89,12 +90,17 @@ export class PrismaRoutineRepository implements RoutineRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   async findCurrent(studentId: string, coachId: string): Promise<RoutineProps | null> {
-    const row = await this.prisma.routine.findFirst({
+    const active = await this.listActive(studentId, coachId);
+    return selectWeekRoutine(active, startOfIsoWeek(new Date()), true);
+  }
+
+  async listActive(studentId: string, coachId: string): Promise<RoutineProps[]> {
+    const rows = await this.prisma.routine.findMany({
       where: { studentId, coachId, isTemplate: false, archivedAt: null },
       include: routineInclude,
-      orderBy: { updatedAt: "desc" },
+      orderBy: { startsOn: "asc" },
     });
-    return row ? mapRoutine(row) : null;
+    return rows.map(mapRoutine);
   }
 
   async findById(id: string): Promise<RoutineProps | null> {
@@ -243,16 +249,18 @@ export class PrismaRoutineRepository implements RoutineRepository {
   }
 
   async replaceForStudent(input: UpsertRoutineInput): Promise<RoutineProps> {
-    const existing = await this.prisma.routine.findFirst({
-      where: {
-        studentId: input.studentId,
-        coachId: input.coachId,
-        isTemplate: false,
-        archivedAt: null,
-      },
-      include: { days: { include: { exercises: true } } },
-      orderBy: { updatedAt: "desc" },
-    });
+    const existing = input.routineId
+      ? await this.prisma.routine.findFirst({
+          where: {
+            id: input.routineId,
+            studentId: input.studentId,
+            coachId: input.coachId,
+            isTemplate: false,
+            archivedAt: null,
+          },
+          include: { days: { include: { exercises: true } } },
+        })
+      : null;
     const routine = existing
       ? await this.prisma.routine.update({
           where: { id: existing.id },

@@ -1,6 +1,7 @@
 import { RoutineProps } from "../entities/routine";
 
 export type UpsertRoutineInput = {
+  routineId?: string;
   studentId: string;
   coachId: string;
   name: string;
@@ -29,6 +30,7 @@ export type UpsertRoutineInput = {
 
 export interface RoutineRepository {
   findCurrent(studentId: string, coachId: string): Promise<RoutineProps | null>;
+  listActive(studentId: string, coachId: string): Promise<RoutineProps[]>;
   findById(id: string): Promise<RoutineProps | null>;
   listByStudentAndCoach(studentId: string, coachId: string): Promise<RoutineProps[]>;
   archiveCurrent(studentId: string, coachId: string, archivedAt: Date): Promise<void>;

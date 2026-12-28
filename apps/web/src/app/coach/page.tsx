@@ -98,17 +98,8 @@ export default function CoachHomePage() {
     }
   }
 
-  async function changeRoutine(studentId: string) {
-    if (!token) {
-      return;
-    }
-    setBusyKey(`routine-${studentId}`);
-    try {
-      await api(`/students/${studentId}/routines/current`, token, { method: "POST" });
-      router.push(`/coach/students/${studentId}`);
-    } finally {
-      setBusyKey(null);
-    }
+  function changeRoutine(studentId: string) {
+    router.push(`/coach/students/${studentId}`);
   }
 
   async function sendMessage(studentId: string) {
@@ -198,12 +189,8 @@ export default function CoachHomePage() {
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      loading={busyKey === `routine-${student.id}`}
-                      onClick={() => void changeRoutine(student.id)}
-                    >
-                      Cambiar rutina
+                    <Button type="button" onClick={() => changeRoutine(student.id)}>
+                      Planificar
                     </Button>
                     {student.deactivated ? (
                       <Button
